@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #2563eb;       /* blue-600 */
+  --color-brand-dark: #1d4ed8;  /* blue-700 */
+  --color-brand-light: #3b82f6; /* blue-500 */
+}
+
+body {
+  margin: 0;
+}
+
+/* Hide print-only content on screen */
+.print-only {
+  display: none;
+}
+
+@media print {
+  /* Hide interactive elements */
+  aside,
+  .no-print,
+  nav,
+  button,
+  input,
+  select,
+  textarea {
+    display: none !important;
+  }
+
+  /* Reset page background */
+  body,
+  .bg-blue-50 {
+    background: white !important;
+  }
+
+  /* Show print content */
+  .print-only {
+    display: block !important;
+  }
+
+  /* Print register table borders */
+  .print-register table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  .print-register td,
+  .print-register th {
+    border: 1px solid #333;
+    padding: 8px;
+  }
+}
