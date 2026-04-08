@@ -1,10 +1,11 @@
+import { MessageProvider } from './data/MessageContext'
+import { UserProvider } from './data/UserContext'
 import { useState } from 'react'
 import './App.css'
 import LoginPage from './Components/Login/Login'
 import Dashboard from './Components/MainPage/Dashboard'
 import { MembersProvider } from './data/MembersContext'
-import { MessageProvider } from './data/MessageContext'
-import { UserProvider } from './data/UserContext'
+
 
 // ── AWS Amplify (uncomment when ready) ──────────────────────────
 // import { Amplify } from 'aws-amplify'
