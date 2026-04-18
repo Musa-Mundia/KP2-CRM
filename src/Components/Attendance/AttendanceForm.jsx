@@ -53,7 +53,7 @@ function AttendanceForm({ onClose, defaultCategory = 'normal', selectedWeek, sel
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
             <div
                 className="w-full max-w-lg rounded-3xl bg-white shadow-xl max-h-[90vh] flex flex-col overflow-hidden"
                 onClick={e => e.stopPropagation()}
@@ -128,7 +128,7 @@ function AttendanceForm({ onClose, defaultCategory = 'normal', selectedWeek, sel
                     </div>
 
                     {/* Actions */}
-                    <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
+                    <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-2 border-t border-gray-100">
                         <button
                             type="button"
                             onClick={onClose}

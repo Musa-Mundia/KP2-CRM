@@ -15,11 +15,11 @@ import { MembersProvider } from './data/MembersContext'
 // ────────────────────────────────────────────────────────────────
 
 // Set to false to require the login form
-const SKIP_AUTH = true
+const SKIP_AUTH = false
 
 function App() {
     const [user, setUser] = useState(
-        SKIP_AUTH ? { name: 'Admin', role: 'admin' } : null
+        SKIP_AUTH ? { name: 'Admin', role: 'system_admin', department: null } : null
     )
 
     // TODO: On mount, check for an existing Cognito session:
@@ -29,8 +29,8 @@ function App() {
     //       .catch(() => setUser(null))
     //   }, [])
 
-    function handleLogin(name, role) {
-        setUser({ name, role })
+    function handleLogin(name, role, department) {
+        setUser({ name, role, department: department || null })
     }
 
     function handleLogout() {
@@ -44,11 +44,11 @@ function App() {
 
     return (
         <MembersProvider>
-            <MessageProvider>
-                <UserProvider user={user}>
+            <UserProvider user={user}>
+                <MessageProvider>
                     <Dashboard user={user} onLogout={handleLogout} />
-                </UserProvider>
-            </MessageProvider>
+                </MessageProvider>
+            </UserProvider>
         </MembersProvider>
     )
 }

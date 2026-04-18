@@ -1,0 +1,86 @@
+KP2 CRM — Project File Structure
+==================================
+
+CRM/
+├── index.html                        # Vite HTML entry point
+├── vite.config.js                    # Vite configuration (React plugin, Tailwind)
+├── eslint.config.js                  # ESLint flat config
+├── package.json                      # Frontend dependencies
+├── README.md                         # Project documentation
+├── schema.txt                        # This file
+│
+├── public/                           # Static assets served at root
+│
+├── Server/                           # Express/Node.js backend
+│   ├── index.js                      # App entry: middleware, routes, server startup
+│   ├── db.js                         # MongoDB connection via Mongoose
+│   ├── config.env                    # Environment variables (MONGO_URI, PORT) [not committed]
+│   ├── package.json                  # Backend dependencies
+│   │
+│   ├── models/                       # Mongoose data models
+│   │   ├── Member.js                 # Member schema (name, phone, email, departments, category, mentor, etc.)
+│   │   ├── Attendance.js             # Attendance record schema
+│   │   ├── Register.js               # Attendance register (service/event) schema
+│   │   └── Message.js                # Internal message schema
+│   │
+│   └── Routes/                       # Express route handlers
+│       ├── members.js                # GET/POST/PUT/DELETE /api/members
+│       ├── attendance.js             # GET/POST /api/attendance
+│       ├── registers.js              # GET/POST /api/registers
+│       └── messages.js               # GET/POST /api/messages
+│
+└── src/                              # React frontend source
+    ├── main.jsx                      # React root render / Vite entry
+    ├── App.jsx                       # Root component: auth state, provider wrappers
+    ├── App.css                       # Global app styles
+    ├── index.css                     # Base/reset styles
+    │
+    ├── assets/                       # Images, icons, and other static assets
+    │
+    ├── data/                         # State, context, hooks, and shared utilities
+    │   ├── MembersContext.jsx        # React context + provider for member data
+    │   ├── MessageContext.jsx        # React context + provider for messages
+    │   ├── UserContext.jsx           # React context + provider for current user/role
+    │   ├── useMembers.js             # Hook: CRUD operations and member state
+    │   ├── useMessages.js            # Hook: message fetching and unresolved count
+    │   ├── useUser.js                # Hook: role-based nav items and role label
+    │   ├── messagingService.js       # API calls for the messaging system
+    │   ├── attendanceHelpers.js      # Utilities for processing attendance data
+    │   ├── dateUtils.js              # Date formatting and comparison helpers
+    │   ├── constants.js              # App-wide constants (departments, categories, etc.)
+    │   └── roles.js                  # Role definitions and permission mappings
+    │
+    └── Components/                   # Feature-based UI components
+        │
+        ├── Login/
+        │   └── Login.jsx             # Login form with name/role selection
+        │
+        ├── MainPage/                 # Core shell and dashboard
+        │   ├── Dashboard.jsx         # Main layout: sidebar + topbar + active page routing
+        │   ├── Sidebar.jsx           # Navigation sidebar with role-filtered nav items
+        │   ├── TopBar.jsx            # Top header bar (user info, logout)
+        │   ├── StatsCards.jsx        # Summary stat cards (members, attendance, etc.)
+        │   ├── MembersTable.jsx      # Compact member table for dashboard view
+        │   └── AllMembersPage.jsx    # Full member list with search/filter/edit
+        │
+        ├── MemberForm/
+        │   └── MemberForm.jsx        # Add / edit member form (modal or page)
+        │
+        ├── Attendance/               # Attendance tracking feature
+        │   ├── AttendancePage.jsx    # Attendance section root / page switcher
+        │   ├── AttendanceForm.jsx    # Form to record attendance for a service
+        │   ├── AttendanceOverview.jsx# Overview of recent attendance sessions
+        │   ├── AttendanceTable.jsx   # Table of individual attendance records
+        │   ├── AttendanceChart.jsx   # Recharts chart for attendance trends
+        │   ├── AttendanceStats.jsx   # Aggregated attendance statistics
+        │   ├── MemberAttendanceModal.jsx  # Modal: attendance history for one member
+        │   ├── RegisterView.jsx      # View a single attendance register
+        │   └── PrintRegister.jsx     # Print-optimised register layout
+        │
+        ├── Departments/
+        │   └── DepartmentsPage.jsx   # Departments list and member assignments
+        │
+        └── Views/                    # Standalone section pages
+            ├── NewBelieversView.jsx  # New believers tracking and follow-up
+            ├── MessagesPage.jsx      # Internal messaging inbox/compose
+            └── FormIntegrationsPage.jsx  # External form submission integrations

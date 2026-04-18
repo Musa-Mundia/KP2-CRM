@@ -44,6 +44,45 @@ const memberSchema = new mongoose.Schema({
         type: String,
         default: null,
     },
+    // Soul-specific fields (for Congregation members in NB/FU departments)
+    soulStatus: {
+        type: String,
+        enum: ['receptive', 'unreceptive', 'established', null],
+        default: null,
+    },
+    lastStatusChange: {
+        type: Date,
+        default: null,
+    },
+    mentorId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Member',
+        default: null,
+    },
+    transferHaltedBy: {
+        type: String,
+        enum: ['member', 'leader', null],
+        default: null,
+    },
+    transferHaltedAt: {
+        type: Date,
+        default: null,
+    },
+    // People Flow journey tracking
+    journeyStep: {
+        type: String,
+        enum: ['mentor_assignment', 'first_class', 'second_class', 'third_class', 'fourth_class', 'completed', null],
+        default: null,
+    },
+    journeyStepStatus: {
+        type: String,
+        enum: ['not_started', 'pending', 'in_progress', 'completed'],
+        default: 'not_started',
+    },
+    journeyStartedAt: {
+        type: Date,
+        default: null,
+    },
 }, { timestamps: true })
 
 memberSchema.index({ email: 1 }, { sparse: true })
@@ -51,5 +90,8 @@ memberSchema.index({ phone: 1 })
 memberSchema.index({ departments: 1 })
 memberSchema.index({ category: 1, status: 1 })
 memberSchema.index({ assignedMentor: 1 })
+memberSchema.index({ soulStatus: 1, lastStatusChange: 1 })
+memberSchema.index({ journeyStep: 1, journeyStepStatus: 1 })
+memberSchema.index({ mentorId: 1 })
 
 module.exports = mongoose.model('Member', memberSchema)

@@ -74,7 +74,7 @@ function StatsCards({ onNavigate }) {
                         Attendance Alert — {unresolvedAbsent.length} member{unresolvedAbsent.length !== 1 ? 's' : ''} absent for 2+ weeks
                     </h4>
                     <div className="flex flex-wrap gap-2">
-                        {unresolvedAbsent.map(m => (
+                        {unresolvedAbsent.slice(0, 5).map(m => (
                             <span key={m.id} className="inline-flex items-center gap-1.5 rounded-full bg-white border border-red-200 px-3 py-1 text-xs text-red-600 font-medium">
                                 {m.name}
                                 <span className="text-red-400">
@@ -89,6 +89,11 @@ function StatsCards({ onNavigate }) {
                                 </button>
                             </span>
                         ))}
+                        {unresolvedAbsent.length > 5 && (
+                            <span className="inline-flex items-center rounded-full bg-red-100 border border-red-200 px-3 py-1 text-xs text-red-600 font-medium">
+                                +{unresolvedAbsent.length - 5} more
+                            </span>
+                        )}
                     </div>
                     <button
                         onClick={() => onNavigate?.('Messages')}

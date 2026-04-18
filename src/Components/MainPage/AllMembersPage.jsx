@@ -3,7 +3,7 @@ import { useMembers } from '../../data/useMembers'
 import MemberForm from '../MemberForm/MemberForm'
 import searchIcon from '../../assets/search-loading-svgrepo-com.svg'
 
-const PAGE_SIZE = 10
+const PAGE_SIZE = 30
 
 function AllMembersPage({ readOnly = false, navigationRequest = null }) {
     const { members } = useMembers()
@@ -86,9 +86,9 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h2 className="text-2xl font-semibold text-blue-900">{readOnly ? 'Congregation' : 'All Members'}</h2>
+                    <h2 className="text-xl md:text-2xl font-semibold text-blue-900">{readOnly ? 'Congregation' : 'All Members'}</h2>
                     <p className="text-sm text-gray-500 mt-0.5">
                         {readOnly
                             ? `${baseMembers.length} congregation member${baseMembers.length !== 1 ? 's' : ''}`
@@ -98,7 +98,7 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
                 {!readOnly && (
                 <button
                     onClick={() => setShowForm(true)}
-                    className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+                    className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors w-full sm:w-auto"
                 >
                     + Add Member
                 </button>
@@ -106,8 +106,8 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
             </div>
 
             <div className="rounded-xl bg-white shadow-sm">
-                <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-                    <div className="flex items-center gap-2">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-200 px-4 sm:px-6 py-4">
+                    <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm text-gray-500">{filtered.length} member{filtered.length !== 1 ? 's' : ''}</p>
                         {attendanceFilter === 'absent2Weeks' && (
                             <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-600">
@@ -139,7 +139,7 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
                             placeholder="Search by name, type, email..."
                             value={search}
                             onChange={handleSearch}
-                            className="rounded-lg border border-gray-200 py-1.5 pl-10 pr-3 text-sm text-gray-600 focus:border-blue-500 focus:outline-none w-64"
+                            className="w-full sm:w-64 rounded-lg border border-gray-200 py-1.5 pl-10 pr-3 text-sm text-gray-600 focus:border-blue-500 focus:outline-none"
                         />
                     </div>
                 </div>
@@ -148,12 +148,12 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
                     <table className="w-full text-left text-sm">
                         <thead>
                             <tr className="border-b border-gray-200 text-xs uppercase text-gray-400">
-                                <th className="px-6 py-3 font-medium">Name</th>
-                                <th className="px-6 py-3 font-medium">Type</th>
-                                <th className="px-6 py-3 font-medium">Phone</th>
-                                <th className="px-6 py-3 font-medium">Email</th>
-                                <th className="px-6 py-3 font-medium">Departments</th>
-                                <th className="px-6 py-3 font-medium">Status</th>
+                                <th className="px-4 md:px-6 py-3 font-medium">Name</th>
+                                <th className="hidden md:table-cell px-6 py-3 font-medium">Type</th>
+                                <th className="px-4 md:px-6 py-3 font-medium">Phone</th>
+                                <th className="hidden md:table-cell px-6 py-3 font-medium">Email</th>
+                                <th className="hidden md:table-cell px-6 py-3 font-medium">Departments</th>
+                                <th className="px-4 md:px-6 py-3 font-medium">Status</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -172,8 +172,8 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
                                             ${!readOnly ? 'cursor-pointer hover:bg-blue-50' : ''}
                                             ${idx % 2 === 1 ? 'bg-gray-50' : 'bg-white'}`}
                                     >
-                                        <td className="px-6 py-3 font-medium text-gray-800">{m.name}</td>
-                                        <td className="px-6 py-3">
+                                        <td className="px-4 md:px-6 py-3 font-medium text-gray-800">{m.name}</td>
+                                        <td className="hidden md:table-cell px-6 py-3">
                                             <span className={`inline-block rounded-full px-3 py-1 text-xs font-medium
                                                 ${m.memberType === 'Serving'
                                                     ? 'bg-blue-50 text-blue-600 border border-blue-200'
@@ -182,9 +182,9 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
                                                 {m.memberType}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-3 text-gray-600">{m.phone}</td>
-                                        <td className="px-6 py-3 text-gray-600">{m.email || '—'}</td>
-                                        <td className="px-6 py-3">
+                                        <td className="px-4 md:px-6 py-3 text-gray-600">{m.phone}</td>
+                                        <td className="hidden md:table-cell px-6 py-3 text-gray-600">{m.email || '—'}</td>
+                                        <td className="hidden md:table-cell px-6 py-3">
                                             <div className="flex flex-wrap gap-1">
                                                 {m.departments.length > 0
                                                     ? m.departments.map(d => (
@@ -196,7 +196,7 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
                                                 }
                                             </div>
                                         </td>
-                                        <td className="px-6 py-3">
+                                        <td className="px-4 md:px-6 py-3">
                                             <span className={`inline-block rounded-full px-3 py-1 text-xs font-medium
                                                 ${m.status === 'Active'
                                                     ? 'bg-green-50 text-green-600 border border-green-200'
@@ -213,7 +213,7 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
                 </div>
 
                 {/* Pagination */}
-                <div className="flex items-center justify-between border-t border-gray-100 px-6 py-3">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-gray-100 px-4 sm:px-6 py-3">
                     <p className="text-xs text-gray-400">
                         Showing {filtered.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1} to{' '}
                         {Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length} entries

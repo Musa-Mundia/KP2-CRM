@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ROLES, ROLE_LABELS } from '../../data/roles'
+import { ROLES, ROLE_LABELS, ROLES_REQUIRING_DEPARTMENT } from '../../data/roles'
+import { DEPARTMENTS } from '../../data/constants'
 
 // TODO: Replace with AWS Cognito / Amplify Auth
 // import { signIn } from 'aws-amplify/auth'
@@ -9,19 +10,44 @@ async function authenticateUser(username, password) {
     return { success: true }
 }
 
+// ── Quick-login presets for testing ─────────────────────────────
+const TEST_PRESETS = [
+    { label: 'System Admin',       name: 'Admin',           role: ROLES.SYSTEM_ADMIN,       department: null },
+    { label: 'Org Head',           name: 'Pastor James',    role: ROLES.ORG_HEAD,           department: null },
+    { label: 'Admin Dept',         name: 'Priya Patel',     role: ROLES.ADMIN_DEPT,         department: null },
+    { label: 'Leader (Media)',     name: 'Marvin McKinney', role: ROLES.LEADER,             department: 'Media' },
+    { label: 'Leader (Music)',     name: 'Jane Cooper',     role: ROLES.LEADER,             department: 'Music Ministry' },
+    { label: 'NB Leader',         name: 'Sarah Thompson',  role: ROLES.NB_LEADER,          department: 'New Believers' },
+    { label: 'NB Member',         name: 'Samuel Adams',    role: ROLES.NB_MEMBER,          department: 'New Believers' },
+    { label: 'Follow-Up Leader',  name: 'Rebecca Phillips', role: ROLES.FOLLOWUP_LEADER,   department: 'Follow Up' },
+    { label: 'Follow-Up Member',  name: 'Emmanuel Grant',  role: ROLES.FOLLOWUP_MEMBER,    department: 'Follow Up' },
+]
+
 function LoginPage({ onLogin }) {
     const [userName, setUserName] = useState('')
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
-    const [role, setRole] = useState(ROLES.ADMIN)
+    const [role, setRole] = useState(ROLES.SYSTEM_ADMIN)
+    const [department, setDepartment] = useState(DEPARTMENTS[0])
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
+
+    const needsDepartment = ROLES_REQUIRING_DEPARTMENT.includes(role)
+
+    function quickLogin(preset) {
+        if (onLogin) onLogin(preset.name, preset.role, preset.department)
+    }
 
     async function submit(e) {
         e.preventDefault()
 
         if (!userName || !password) {
             setError('Please enter both username and password')
+            return
+        }
+
+        if (needsDepartment && !department) {
+            setError('Please select a department')
             return
         }
 
@@ -32,7 +58,7 @@ function LoginPage({ onLogin }) {
             const res = await authenticateUser(userName, password)
 
             if (res.success) {
-                if (onLogin) onLogin(userName, role)
+                if (onLogin) onLogin(userName, role, needsDepartment ? department : null)
             } else {
                 setError(res.message || 'Login failed')
             }
@@ -45,8 +71,8 @@ function LoginPage({ onLogin }) {
     }
 
     return (
-        <div className="bg-blue-600 min-h-screen flex items-center justify-center">
-            <div className="bg-white rounded-2xl shadow-lg p-12 w-full max-w-md">
+        <div className="bg-blue-600 min-h-screen flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-lg p-6 sm:p-12 w-full max-w-md">
                 <form onSubmit={submit}>
                     <h2 className="text-2xl font-semibold text-center text-blue-800 mb-1">
                         ChurchCRM
@@ -107,6 +133,23 @@ function LoginPage({ onLogin }) {
                                 Role selection is temporary — will be set by Cognito when auth is connected.
                             </p>
                         </div>
+
+                        {/* Department selector — shown for leader and member roles */}
+                        {needsDepartment && (
+                            <div>
+                                <label className="block text-xs font-medium text-gray-500 mb-1">Department</label>
+                                <select
+                                    value={department}
+                                    onChange={e => setDepartment(e.target.value)}
+                                    disabled={loading}
+                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-800 focus:border-blue-500 focus:outline-none"
+                                >
+                                    {DEPARTMENTS.map(dept => (
+                                        <option key={dept} value={dept}>{dept}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
                     </div>
 
                     <button
@@ -117,6 +160,23 @@ function LoginPage({ onLogin }) {
                         {loading ? 'Signing in…' : 'Sign In'}
                     </button>
                 </form>
+
+                {/* Quick-login test presets */}
+                <div className="mt-6 border-t border-gray-200 pt-4">
+                    <p className="text-xs font-medium text-gray-400 mb-3 text-center">Quick Login (Testing)</p>
+                    <div className="flex flex-wrap gap-2 justify-center">
+                        {TEST_PRESETS.map(p => (
+                            <button
+                                key={p.label}
+                                type="button"
+                                onClick={() => quickLogin(p)}
+                                className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600 transition-colors"
+                            >
+                                {p.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
             </div>
         </div>
     )

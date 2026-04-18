@@ -2,360 +2,406 @@ import { useState, useMemo } from 'react'
 import { useMessages } from '../../data/useMessages'
 import { useMembers } from '../../data/useMembers'
 import { useUser } from '../../data/useUser'
+import { useDepartmentRoles } from '../../data/useDepartmentRoles'
 import { formatDateTime, timeAgo } from '../../data/dateUtils'
+import * as api from '../../data/api'
 
-const AVATAR_COLORS = [
-    'bg-blue-500',
-    'bg-purple-500',
-    'bg-amber-500',
-    'bg-teal-500',
-    'bg-rose-500',
-]
-
-const STATUS_STYLES = {
-    pending: 'bg-amber-50 text-amber-600 border-amber-200',
-    resolved: 'bg-green-50 text-green-600 border-green-200',
-    sent: 'bg-blue-50 text-blue-600 border-blue-200',
-}
-
-const FILTER_TABS = ['all', 'pending', 'resolved', 'sent']
-
-function getInitials(name) {
-    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-}
+const CHANNELS = ['General Chat', 'Direct Messages', 'Attendance Alerts']
 
 function MessagesPage() {
-    const { messages, resolveMessage, deleteMessages, sendMessage, addManualMessage } = useMessages()
+    const { messages, resolveMessage, deleteMessages, addGeneralMessage, addDirectMessage } = useMessages()
     const { members } = useMembers()
-    const { user } = useUser()
+    const { user, role, permissions } = useUser()
+    const { departmentRoles } = useDepartmentRoles()
 
-    const [filter, setFilter] = useState('all')
-    const [selected, setSelected] = useState(new Set())
-    const [showCompose, setShowCompose] = useState(false)
-    const [composeForm, setComposeForm] = useState({ memberId: '', message: '', template: 'custom' })
-    const [expandedId, setExpandedId] = useState(null)
+    const [activeChannel, setActiveChannel] = useState('General Chat')
+    const [composeText, setComposeText] = useState('')
+    const [directRecipient, setDirectRecipient] = useState('')
+    const [expandedIds, setExpandedIds] = useState(new Set())
+    const [selectedIds, setSelectedIds] = useState(new Set())
+    const [systemLogs, setSystemLogs] = useState([])
+    const [logsLoaded, setLogsLoaded] = useState(false)
+    const [logsRevealed, setLogsRevealed] = useState(false)
 
-    const filtered = useMemo(() => {
-        if (filter === 'all') return messages
-        return messages.filter(m => m.status === filter)
-    }, [messages, filter])
+    const canViewLogs = permissions?.canViewSystemLogs
+    const allChannels = canViewLogs ? [...CHANNELS, 'System Logs'] : CHANNELS
 
-    const counts = useMemo(() => ({
-        all: messages.length,
-        pending: messages.filter(m => m.status === 'pending').length,
-        resolved: messages.filter(m => m.status === 'resolved').length,
-        sent: messages.filter(m => m.status === 'sent').length,
-    }), [messages])
+    // ── Filtered messages per channel ──
+    const generalMessages = useMemo(
+        () => messages.filter(m => m.type === 'general_chat' || m.type === 'manual'),
+        [messages]
+    )
+    const directMessages = useMemo(
+        () => messages.filter(m => m.type === 'leader_direct'),
+        [messages]
+    )
+    const alertMessages = useMemo(
+        () => messages.filter(m => m.type === 'attendance_alert'),
+        [messages]
+    )
 
-    function toggleSelect(id) {
-        setSelected(prev => {
+    const channelCounts = useMemo(() => ({
+        'General Chat': generalMessages.filter(m => m.status === 'pending').length,
+        'Direct Messages': directMessages.filter(m => m.status === 'pending').length,
+        'Attendance Alerts': alertMessages.filter(m => m.status === 'pending').length,
+    }), [generalMessages, directMessages, alertMessages])
+
+    // System users who can be DMd
+    const systemLeaders = useMemo(() => {
+        const leaderIds = new Set()
+        for (const dept of Object.values(departmentRoles)) {
+            if (dept.lead?.id) leaderIds.add(dept.lead.id)
+            if (dept.sublead?.id) leaderIds.add(dept.sublead.id)
+        }
+        const systemDepts = ['New Believers', 'Follow Up', 'Admin']
+        return members.filter(m =>
+            m.memberType === 'Serving' &&
+            (leaderIds.has(m.id) || m.departments.some(d => systemDepts.includes(d)))
+        )
+    }, [members, departmentRoles])
+
+    function toggleExpand(id) {
+        setExpandedIds(prev => {
             const next = new Set(prev)
-            if (next.has(id)) next.delete(id)
-            else next.add(id)
+            next.has(id) ? next.delete(id) : next.add(id)
             return next
         })
     }
 
-    function toggleSelectAll() {
-        if (selected.size === filtered.length) {
-            setSelected(new Set())
-        } else {
-            setSelected(new Set(filtered.map(m => m.id)))
+    function toggleSelect(id) {
+        setSelectedIds(prev => {
+            const next = new Set(prev)
+            next.has(id) ? next.delete(id) : next.add(id)
+            return next
+        })
+    }
+
+    function handleBatchDelete() {
+        if (selectedIds.size > 0) {
+            deleteMessages([...selectedIds])
+            setSelectedIds(new Set())
         }
     }
 
-    function handleDeleteSelected() {
-        deleteMessages([...selected])
-        setSelected(new Set())
+    function handleBatchResolve() {
+        for (const id of selectedIds) resolveMessage(id, user.name)
+        setSelectedIds(new Set())
     }
 
-    function handleResolveSelected() {
-        for (const id of selected) {
-            resolveMessage(id, user?.name ?? 'Admin')
-        }
-        setSelected(new Set())
-    }
-
-    function handleCompose(e) {
+    async function handleSendGeneral(e) {
         e.preventDefault()
-        const memberId = Number(composeForm.memberId)
-        if (!memberId || !composeForm.message.trim()) return
-        addManualMessage(memberId, composeForm.message)
-        setComposeForm({ memberId: '', message: '', template: 'custom' })
-        setShowCompose(false)
+        if (!composeText.trim()) return
+        await addGeneralMessage(composeText.trim())
+        setComposeText('')
     }
 
-    function handleTemplateChange(template) {
-        let message = ''
-        if (template === 'attendance_followup') {
-            const member = members.find(m => m.id === Number(composeForm.memberId))
-            message = member
-                ? `Dear ${member.name}, we noticed you have been absent from recent services. We care about you and would love to see you back. Please let us know if there is anything we can do to help.`
-                : 'We noticed you have been absent from recent services. We care about you and would love to see you back.'
+    async function handleSendDirect(e) {
+        e.preventDefault()
+        if (!composeText.trim() || !directRecipient) return
+        const recipient = systemLeaders.find(m => m.id === directRecipient)
+        if (!recipient) return
+        await addDirectMessage({
+            recipientId: recipient.id,
+            recipientName: recipient.name,
+            message: composeText.trim(),
+        })
+        setComposeText('')
+        setDirectRecipient('')
+    }
+
+    async function loadSystemLogs(reveal) {
+        try {
+            const logs = await api.fetchSystemLogs(reveal)
+            setSystemLogs(logs)
+            setLogsLoaded(true)
+            setLogsRevealed(reveal)
+        } catch (err) {
+            console.error('Failed to load system logs:', err)
         }
-        setComposeForm(prev => ({ ...prev, template, message }))
+    }
+
+    // ── Card renderer ──
+    function renderMessageCard(msg, opts = {}) {
+        const { showResolve = true, showDelete = true } = opts
+        const isExpanded = expandedIds.has(msg.id)
+        const isSelected = selectedIds.has(msg.id)
+        const initials = (msg.senderName || msg.memberName || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+
+        const typeColors = {
+            attendance_alert: 'bg-red-50 text-red-600 border-red-200',
+            leader_direct: 'bg-purple-50 text-purple-600 border-purple-200',
+            general_chat: 'bg-blue-50 text-blue-600 border-blue-200',
+            manual: 'bg-gray-50 text-gray-600 border-gray-200',
+        }
+        const typeLabels = {
+            attendance_alert: 'Attendance Alert',
+            leader_direct: 'Direct Message',
+            general_chat: 'General',
+            manual: 'Manual',
+        }
+
+        return (
+            <div
+                key={msg.id}
+                className={`rounded-xl border p-4 transition-all bg-white ${isExpanded ? 'shadow-md' : 'hover:shadow-sm'} ${isSelected ? 'ring-2 ring-blue-400' : ''}`}
+            >
+                <div className="flex items-start gap-3">
+                    <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelect(msg.id)}
+                        className="mt-1 h-4 w-4 rounded border-gray-300"
+                    />
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${
+                        msg.type === 'attendance_alert' ? 'bg-red-400' :
+                        msg.type === 'leader_direct' ? 'bg-purple-400' : 'bg-blue-400'
+                    }`}>
+                        {initials}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-gray-800">{msg.senderName || msg.memberName}</span>
+                            <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${typeColors[msg.type] || typeColors.manual}`}>
+                                {typeLabels[msg.type] || msg.type}
+                            </span>
+                            <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
+                                msg.status === 'pending' ? 'bg-yellow-50 text-yellow-600 border border-yellow-200' :
+                                'bg-green-50 text-green-600 border border-green-200'
+                            }`}>
+                                {msg.status}
+                            </span>
+                            {msg.type === 'leader_direct' && msg.recipientName && (
+                                <span className="text-xs text-gray-400">→ {msg.recipientName}</span>
+                            )}
+                            {msg.senderDepartment && (
+                                <span className="text-xs text-gray-400">({msg.senderDepartment})</span>
+                            )}
+                        </div>
+                        <p className="text-xs text-gray-400 mt-0.5">{formatDateTime(msg.createdAt)}</p>
+
+                        {msg.type === 'attendance_alert' ? (
+                            <div onClick={() => toggleExpand(msg.id)} className="mt-2 cursor-pointer">
+                                {isExpanded ? (
+                                    <div className="space-y-2">
+                                        <p className="text-sm text-gray-700 whitespace-pre-wrap">{msg.message}</p>
+                                        {msg.email && <p className="text-xs text-gray-400">Email: {msg.email}</p>}
+                                        {msg.phone && <p className="text-xs text-gray-400">Phone: {msg.phone}</p>}
+                                        {msg.department && <p className="text-xs text-gray-400">Department: {msg.department}</p>}
+                                        {msg.resolvedBy && (
+                                            <p className="text-xs text-green-600">Resolved by {msg.resolvedBy} · {timeAgo(msg.resolvedAt)}</p>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <p className="text-sm text-gray-500 truncate">{msg.message}</p>
+                                )}
+                                <p className="text-xs text-blue-500 mt-1">{isExpanded ? 'Click to collapse' : 'Click to expand details'}</p>
+                            </div>
+                        ) : (
+                            <p className="mt-2 text-sm text-gray-700 whitespace-pre-wrap">{msg.message}</p>
+                        )}
+
+                        <div className="mt-3 flex gap-2">
+                            {showResolve && msg.status === 'pending' && msg.type === 'attendance_alert' && (
+                                <button
+                                    onClick={() => resolveMessage(msg.id, user.name)}
+                                    className="rounded-lg bg-green-50 px-3 py-1 text-xs font-medium text-green-600 hover:bg-green-100 border border-green-200"
+                                >
+                                    Resolve
+                                </button>
+                            )}
+                            {showDelete && (
+                                <button
+                                    onClick={() => deleteMessages([msg.id])}
+                                    className="rounded-lg bg-red-50 px-3 py-1 text-xs font-medium text-red-500 hover:bg-red-100 border border-red-200"
+                                >
+                                    Delete
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        )
+    }
+
+    function renderSystemLogCard(msg) {
+        return (
+            <div key={msg.id || msg._id} className="rounded-xl border bg-gray-50 p-4">
+                <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-semibold text-gray-600">{msg.memberName}</span>
+                    <span className="text-xs text-gray-400">{msg.type}</span>
+                    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
+                        msg.status === 'pending' ? 'bg-yellow-50 text-yellow-600 border border-yellow-200' : 'bg-green-50 text-green-600 border border-green-200'
+                    }`}>
+                        {msg.status}
+                    </span>
+                    {msg.senderName && <span className="text-xs text-gray-400">from: {msg.senderName}</span>}
+                    {msg.recipientName && <span className="text-xs text-gray-400">to: {msg.recipientName}</span>}
+                </div>
+                <p className="text-xs text-gray-400 mt-0.5">{formatDateTime(msg.createdAt)}</p>
+                <p className="mt-1 text-sm text-gray-600">{msg.message}</p>
+            </div>
+        )
     }
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-2xl font-semibold text-blue-900">
-                        Messages <span className="text-lg font-normal text-gray-500">( Total : {messages.length} )</span>
-                    </h2>
-                    <p className="text-sm text-gray-500 mt-0.5">
-                        Review and manage attendance alerts and notifications
-                    </p>
-                </div>
-                <div className="flex items-center gap-3">
-                    {selected.size > 0 && (
-                        <button
-                            onClick={handleDeleteSelected}
-                            className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-100 transition-colors"
-                        >
-                            Delete Selected ({selected.size})
-                        </button>
-                    )}
-                    <button
-                        onClick={() => setShowCompose(true)}
-                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
-                    >
-                        + Compose Message
-                    </button>
-                </div>
+            <div>
+                <h2 className="text-2xl font-semibold text-blue-900">Messages</h2>
+                <p className="text-sm text-gray-500">Communication hub — general chat, direct messages, and attendance alerts</p>
             </div>
 
-            {/* AWS info banner */}
-            <div className="rounded-xl bg-blue-50 border border-blue-200 px-6 py-4">
-                <h4 className="text-sm font-semibold text-blue-800 mb-1">Messaging System</h4>
-                <p className="text-xs text-blue-700">
-                    Attendance alerts are automatically generated when members are absent for 2+ consecutive weeks.
-                    Resolve alerts after following up with the member. Messages will be delivered via SMS and email once the AWS backend is connected.
-                </p>
-            </div>
-
-            {/* Filter tabs */}
-            <div className="flex flex-wrap items-center gap-2">
-                {FILTER_TABS.map(tab => (
+            {/* Channel tabs */}
+            <div className="flex gap-2 overflow-x-auto border-b border-gray-200 pb-px">
+                {allChannels.map(ch => (
                     <button
-                        key={tab}
-                        onClick={() => { setFilter(tab); setSelected(new Set()) }}
-                        className={`rounded-full px-4 py-1.5 text-sm font-medium border transition-colors
-                            ${filter === tab
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'bg-white text-gray-600 border-gray-200 hover:border-blue-400'
-                            }`}
+                        key={ch}
+                        onClick={() => {
+                            setActiveChannel(ch)
+                            setSelectedIds(new Set())
+                            if (ch === 'System Logs' && !logsLoaded) loadSystemLogs(false)
+                        }}
+                        className={`relative whitespace-nowrap rounded-t-lg px-4 py-2.5 text-sm font-medium transition-colors ${
+                            activeChannel === ch
+                                ? 'bg-white text-blue-600 border border-b-0 border-gray-200 -mb-px'
+                                : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                        }`}
                     >
-                        {tab.charAt(0).toUpperCase() + tab.slice(1)} ({counts[tab]})
+                        {ch}
+                        {channelCounts[ch] > 0 && (
+                            <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs text-white font-bold">
+                                {channelCounts[ch]}
+                            </span>
+                        )}
                     </button>
                 ))}
-
-                {selected.size > 0 && (
-                    <>
-                        <div className="ml-auto flex items-center gap-2">
-                            <button
-                                onClick={toggleSelectAll}
-                                className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition-colors"
-                            >
-                                {selected.size === filtered.length ? 'Deselect All' : 'Select All'}
-                            </button>
-                            <button
-                                onClick={handleResolveSelected}
-                                className="rounded-full border border-green-300 bg-green-50 px-3 py-1.5 text-sm font-medium text-green-700 hover:bg-green-100 transition-colors"
-                            >
-                                Resolve Selected
-                            </button>
-                        </div>
-                    </>
-                )}
             </div>
 
-            {/* Compose modal */}
-            {showCompose && (
-                <div className="rounded-xl bg-white shadow-sm border border-gray-200 p-6">
-                    <h4 className="text-sm font-semibold text-gray-800 mb-4">Compose Message</h4>
-                    <form onSubmit={handleCompose} className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-xs font-medium text-gray-500 mb-1">Member</label>
-                                <select
-                                    value={composeForm.memberId}
-                                    onChange={e => setComposeForm(prev => ({ ...prev, memberId: e.target.value }))}
-                                    required
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                >
-                                    <option value="">Select a member...</option>
-                                    {members.map(m => (
-                                        <option key={m.id} value={m.id}>{m.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-medium text-gray-500 mb-1">Template</label>
-                                <select
-                                    value={composeForm.template}
-                                    onChange={e => handleTemplateChange(e.target.value)}
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                >
-                                    <option value="custom">Custom Message</option>
-                                    <option value="attendance_followup">Attendance Follow-up</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">Message</label>
-                            <textarea
-                                value={composeForm.message}
-                                onChange={e => setComposeForm(prev => ({ ...prev, message: e.target.value }))}
-                                rows={3}
-                                required
+            {/* Batch actions */}
+            {activeChannel !== 'System Logs' && selectedIds.size > 0 && (
+                <div className="flex items-center gap-3 rounded-lg bg-blue-50 px-4 py-2 border border-blue-200">
+                    <span className="text-sm font-medium text-blue-700">{selectedIds.size} selected</span>
+                    {activeChannel === 'Attendance Alerts' && (
+                        <button onClick={handleBatchResolve} className="text-sm text-green-600 hover:text-green-700 font-medium">Resolve All</button>
+                    )}
+                    <button onClick={handleBatchDelete} className="text-sm text-red-500 hover:text-red-600 font-medium">Delete</button>
+                    <button onClick={() => setSelectedIds(new Set())} className="text-sm text-gray-400 hover:text-gray-600">Clear</button>
+                </div>
+            )}
+
+            {/* General Chat */}
+            {activeChannel === 'General Chat' && (
+                <div className="space-y-3">
+                    {generalMessages.length === 0 ? (
+                        <div className="rounded-xl bg-white p-12 text-center text-gray-400">No messages yet. Start the conversation below.</div>
+                    ) : (
+                        generalMessages.map(msg => renderMessageCard(msg, { showResolve: false }))
+                    )}
+                    <form onSubmit={handleSendGeneral} className="flex flex-col sm:flex-row gap-2 rounded-xl bg-white border border-gray-200 p-3">
+                        <input
+                            type="text"
+                            value={composeText}
+                            onChange={e => setComposeText(e.target.value)}
+                            placeholder="Type a message for everyone..."
+                            className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                        />
+                        <button
+                            type="submit"
+                            disabled={!composeText.trim()}
+                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors w-full sm:w-auto"
+                        >
+                            Send
+                        </button>
+                    </form>
+                </div>
+            )}
+
+            {/* Direct Messages */}
+            {activeChannel === 'Direct Messages' && (
+                <div className="space-y-3">
+                    {directMessages.length === 0 ? (
+                        <div className="rounded-xl bg-white p-12 text-center text-gray-400">No direct messages. Send one below.</div>
+                    ) : (
+                        directMessages.map(msg => renderMessageCard(msg, { showResolve: false }))
+                    )}
+                    <form onSubmit={handleSendDirect} className="space-y-2 rounded-xl bg-white border border-gray-200 p-4">
+                        <p className="text-xs font-semibold text-purple-600 uppercase tracking-wide">Send Direct Message</p>
+                        <select
+                            value={directRecipient}
+                            onChange={e => setDirectRecipient(e.target.value)}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                        >
+                            <option value="">Select a leader or team member...</option>
+                            {systemLeaders.filter(m => m.name !== user?.name).map(m => (
+                                <option key={m.id} value={m.id}>
+                                    {m.name} — {m.departments.join(', ') || 'No dept'}
+                                </option>
+                            ))}
+                        </select>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                            <input
+                                type="text"
+                                value={composeText}
+                                onChange={e => setComposeText(e.target.value)}
                                 placeholder="Type your message..."
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                                className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
                             />
-                        </div>
-                        <div className="rounded-lg bg-gray-50 border border-dashed border-gray-300 px-4 py-3">
-                            <p className="text-xs text-gray-400">
-                                SMS/Email delivery will be enabled when the AWS backend (SNS + SES) is connected.
-                                For now, messages are logged locally for follow-up tracking.
-                            </p>
-                        </div>
-                        <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
-                            <button
-                                type="button"
-                                onClick={() => setShowCompose(false)}
-                                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 transition-colors"
-                            >
-                                Cancel
-                            </button>
                             <button
                                 type="submit"
-                                className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+                                disabled={!composeText.trim() || !directRecipient}
+                                className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors w-full sm:w-auto"
                             >
-                                Create Message
+                                Send
                             </button>
                         </div>
                     </form>
                 </div>
             )}
 
-            {/* Messages list */}
-            {filtered.length === 0 ? (
-                <div className="rounded-xl bg-white shadow-sm border border-gray-200 p-12 text-center">
-                    <p className="text-sm font-medium text-gray-500 mb-1">No messages</p>
-                    <p className="text-xs text-gray-400">
-                        {filter === 'all'
-                            ? 'Attendance alerts will appear here when members are flagged for follow-up.'
-                            : `No ${filter} messages at this time.`
-                        }
-                    </p>
-                </div>
-            ) : (
+            {/* Attendance Alerts */}
+            {activeChannel === 'Attendance Alerts' && (
                 <div className="space-y-3">
-                    {filtered.map(msg => {
-                        const avatarColor = AVATAR_COLORS[msg.memberId % AVATAR_COLORS.length]
-                        const isExpanded = expandedId === msg.id
-                        return (
-                            <div key={msg.id} className="rounded-xl bg-white shadow-sm border border-gray-200 px-6 py-4">
-                                <div className="flex items-start gap-4">
-                                    {/* Checkbox */}
-                                    <label className="flex items-center pt-1 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={selected.has(msg.id)}
-                                            onChange={() => toggleSelect(msg.id)}
-                                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                        />
-                                    </label>
+                    <div className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-700 border border-amber-200">
+                        Attendance alerts are auto-generated when serving members are absent 2+ weeks. Click an alert to expand details. Notifications will be handled via AWS SNS.
+                    </div>
+                    {alertMessages.length === 0 ? (
+                        <div className="rounded-xl bg-white p-12 text-center text-gray-400">No attendance alerts at this time.</div>
+                    ) : (
+                        <>
+                            {alertMessages.length > 5 && (
+                                <p className="text-xs text-gray-500">Showing 5 of {alertMessages.length} alerts</p>
+                            )}
+                            {alertMessages.slice(0, 5).map(msg => renderMessageCard(msg, { showResolve: true }))}
+                        </>
+                    )}
+                </div>
+            )}
 
-                                    {/* Avatar */}
-                                    <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-white text-sm font-bold ${avatarColor}`}>
-                                        {getInitials(msg.memberName)}
-                                    </div>
-
-                                    {/* Content */}
-                                    <div className="flex-1 min-w-0">
-                                        {/* Top row: date + contact badges */}
-                                        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400 mb-2">
-                                            <span>{formatDateTime(msg.createdAt)}</span>
-                                            {msg.email && (
-                                                <span className="rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-medium text-white">
-                                                    {msg.email}
-                                                </span>
-                                            )}
-                                            {msg.phone && (
-                                                <span className="rounded-full bg-green-600 px-2.5 py-0.5 text-[11px] font-medium text-white">
-                                                    {msg.phone}
-                                                </span>
-                                            )}
-                                        </div>
-
-                                        {/* Name + status */}
-                                        <div className="flex items-center gap-2 mb-1">
-                                            <h4 className="text-sm font-semibold text-gray-800">{msg.memberName}</h4>
-                                            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${STATUS_STYLES[msg.status]}`}>
-                                                {msg.status}
-                                            </span>
-                                            {msg.type === 'attendance_alert' && (
-                                                <span className="rounded-full bg-red-50 text-red-500 border border-red-200 px-2 py-0.5 text-[10px] font-medium">
-                                                    attendance alert
-                                                </span>
-                                            )}
-                                        </div>
-
-                                        {/* Message preview / full */}
-                                        <p className="text-xs text-gray-500 leading-relaxed">
-                                            {isExpanded ? msg.message : msg.message.length > 150 ? msg.message.slice(0, 150) + '...' : msg.message}
-                                            {msg.message.length > 150 && (
-                                                <button
-                                                    onClick={() => setExpandedId(isExpanded ? null : msg.id)}
-                                                    className="text-amber-600 font-semibold ml-1 hover:underline"
-                                                >
-                                                    {isExpanded ? 'Show Less' : 'Read More'}
-                                                </button>
-                                            )}
-                                        </p>
-
-                                        {/* Resolved info */}
-                                        {msg.resolvedAt && (
-                                            <p className="text-[11px] text-green-600 mt-1.5">
-                                                Resolved by {msg.resolvedBy} · {timeAgo(msg.resolvedAt)}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    {/* Actions */}
-                                    <div className="flex flex-shrink-0 items-center gap-2">
-                                        {msg.status === 'pending' && (
-                                            <>
-                                                <button
-                                                    onClick={() => resolveMessage(msg.id, user?.name ?? 'Admin')}
-                                                    className="rounded-lg border border-green-300 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-100 transition-colors"
-                                                    title="Mark as resolved"
-                                                >
-                                                    Resolve
-                                                </button>
-                                                <button
-                                                    onClick={() => sendMessage(msg.id)}
-                                                    className="rounded-lg border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 transition-colors"
-                                                    title="Send via SMS/Email (stub)"
-                                                >
-                                                    Send
-                                                </button>
-                                            </>
-                                        )}
-                                        <button
-                                            onClick={() => deleteMessages([msg.id])}
-                                            className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50 transition-colors"
-                                            title="Delete message"
-                                        >
-                                            Delete
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        )
-                    })}
+            {/* System Logs */}
+            {activeChannel === 'System Logs' && canViewLogs && (
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <p className="text-sm text-gray-500">
+                            {logsRevealed ? 'Showing full details' : 'Names and contact info are anonymized'}
+                        </p>
+                        <button
+                            onClick={() => loadSystemLogs(!logsRevealed)}
+                            className={`rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors ${
+                                logsRevealed
+                                    ? 'bg-gray-100 text-gray-600 border-gray-300 hover:bg-gray-200'
+                                    : 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100'
+                            }`}
+                        >
+                            {logsRevealed ? 'Hide Details' : 'Reveal Details'}
+                        </button>
+                    </div>
+                    {!logsLoaded ? (
+                        <div className="rounded-xl bg-white p-12 text-center text-gray-400">Loading logs...</div>
+                    ) : systemLogs.length === 0 ? (
+                        <div className="rounded-xl bg-white p-12 text-center text-gray-400">No messages in the system.</div>
+                    ) : (
+                        systemLogs.map(msg => renderSystemLogCard(msg))
+                    )}
                 </div>
             )}
         </div>

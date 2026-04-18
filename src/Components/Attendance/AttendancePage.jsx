@@ -17,7 +17,7 @@ const TABS = [
 function AttendancePage({ navigationRequest = null, onNavigate = null }) {
     const { members, attendanceRecords, absentStreak } = useMembers()
     const { messages, resolveMessage, resolvedMemberIds } = useMessages()
-    const { user } = useUser()
+    const { user, role, department, permissions } = useUser()
 
     const weeks = useMemo(() => getRecentWeeks(6), [])
     const [selectedWeek, setSelectedWeek] = useState(fmt(weeks[weeks.length - 1]))
@@ -45,7 +45,14 @@ function AttendancePage({ navigationRequest = null, onNavigate = null }) {
         setMemberFilter('all')
     }
 
-    const unresolvedStreak = absentStreak.filter(m => !resolvedMemberIds.has(m.id))
+    const unresolvedStreak = useMemo(() => {
+        const base = absentStreak.filter(m => !resolvedMemberIds.has(m.id))
+        if (!permissions?.canViewAttendanceAlerts) return []
+        if (permissions.canViewAttendanceAlerts === 'department' && department) {
+            return base.filter(m => m.departments?.includes(department))
+        }
+        return base
+    }, [absentStreak, resolvedMemberIds, permissions, department])
 
     function handleResolveAlert(memberId) {
         const msg = messages.find(m => m.memberId === memberId && m.status === 'pending' && m.type === 'attendance_alert')

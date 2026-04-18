@@ -1,63 +1,130 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useMembers } from '../../data/useMembers'
-import { MEMBER_CATEGORIES, CATEGORY_STYLES } from '../../data/constants'
+import { useUser } from '../../data/useUser'
+import { MEMBER_CATEGORIES, CATEGORY_STYLES, SOUL_STATUSES, SOUL_STATUS_STYLES, JOURNEY_STEPS, STEP_STATUS_STYLES } from '../../data/constants'
+import { ROLES } from '../../data/roles'
+import { fetchJourneyStats, fetchFormIntegrations } from '../../data/api'
 import searchIcon from '../../assets/search-loading-svgrepo-com.svg'
+import SoulDetailsPage from './SoulDetailsPage'
 
 const statCardButtonClass = 'flex items-center gap-4 rounded-xl bg-white p-5 shadow-sm border border-gray-200 text-left transition-all hover:scale-[1.02] hover:shadow-md group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2'
 const statCardHintClass = 'mt-0.5 text-xs text-blue-500 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100'
 
-/**
- * NewBelieversView
- *
- * Shown to users with the 'new_believers' or 'follow_up' role.
- * Displays the souls assigned to this worker and a placeholder for
- * the external form integration that will auto-populate new entries.
- *
- * Framework notes:
- *   – Assigned souls are members where `member.assignedCounsellor === user.name`.
- *     This field is not yet populated on existing seed data; new members added
- *     through a connected form will carry it automatically.
- *   – The "connected form" integration is configured via the admin
- *     Form Integrations page (FormIntegrationsPage.jsx).
- */
-function NewBelieversView({ user, onNavigate }) {
-    const { members } = useMembers()
+const TAB_MY_DEPT = 'my_dept'
+const TAB_CROSS_DEPT = 'cross_dept'
+const TAB_ASSIGNED = 'assigned'
+const TAB_PEOPLE_FLOW = 'people_flow'
+
+function getOtherSoulDept(role) {
+    if (role === ROLES.NB_LEADER) return 'Follow Up'
+    if (role === ROLES.FOLLOWUP_LEADER) return 'New Believers'
+    return null
+}
+
+function NewBelieversView({ onNavigate }) {
+    const { members, refreshMembers } = useMembers()
+    const { user, role, department, permissions } = useUser()
     const [search, setSearch] = useState('')
+    const [activeTab, setActiveTab] = useState(TAB_MY_DEPT)
+    const [selectedSoulId, setSelectedSoulId] = useState(null)
+    const [journeyStats, setJourneyStats] = useState(null)
+    const [journeyStepFilter, setJourneyStepFilter] = useState(null)
+    const [formSubmissionCount, setFormSubmissionCount] = useState(0)
     const formSectionRef = useRef(null)
     const assignedTableRef = useRef(null)
 
-    // Souls assigned to this worker (framework — field not yet set on seed data)
+    const isLeader = role === ROLES.NB_LEADER || role === ROLES.FOLLOWUP_LEADER
+    const canEdit = permissions.canEditSouls
+    const canViewCrossDept = permissions.canViewCrossDeptSouls
+
+    // Load journey stats when People Flow tab is active
+    useEffect(() => {
+        if (activeTab === TAB_PEOPLE_FLOW) {
+            loadJourneyStats()
+        }
+    }, [activeTab, department])
+
+    // Load form submission count
+    useEffect(() => {
+        fetchFormIntegrations()
+            .then(integrations => {
+                const total = integrations.reduce((sum, i) => sum + (i.submissionCount || 0), 0)
+                setFormSubmissionCount(total)
+            })
+            .catch(() => {})
+    }, [])
+
+    async function loadJourneyStats() {
+        try {
+            const stats = await fetchJourneyStats(department)
+            setJourneyStats(stats)
+        } catch (err) {
+            console.error('Failed to load journey stats:', err)
+        }
+    }
+
+    function handleSoulUpdated() {
+        refreshMembers?.()
+        if (activeTab === TAB_PEOPLE_FLOW) {
+            loadJourneyStats()
+        }
+    }
+
+    // Souls in this user's department (Congregation members in the dept)
+    const deptSouls = members.filter(
+        m => m.memberType === 'Congregation' && m.departments?.includes(department)
+    )
+
+    // Souls assigned to this specific user
     const assignedSouls = members.filter(
-        m => m.assignedCounsellor === user?.name
+        m => m.assignedMentor === user?.name
     )
 
-    const filteredSouls = assignedSouls.filter(m =>
-        !search.trim() || m.name.toLowerCase().includes(search.toLowerCase())
-    )
+    // Cross-department souls (leaders only)
+    const otherDept = getOtherSoulDept(role)
+    const crossDeptSouls = otherDept
+        ? members.filter(m => m.memberType === 'Congregation' && m.departments?.includes(otherDept))
+        : []
 
-    // Congregation members visible at a read-only level to contextualise their work
-    const congregationMembers = members.filter(m => m.memberType === 'Congregation')
+    // Determine which list to show based on active tab
+    let displaySouls = []
+    if (activeTab === TAB_ASSIGNED) displaySouls = assignedSouls
+    else if (activeTab === TAB_CROSS_DEPT) displaySouls = crossDeptSouls
+    else displaySouls = deptSouls
+
+    const filteredSouls = displaySouls.filter(m => {
+        if (search.trim() && !m.name.toLowerCase().includes(search.toLowerCase())) {
+            return false
+        }
+        if (journeyStepFilter === 'unassigned') {
+            return !m.journeyStep && !m.assignedMentor
+        }
+        if (journeyStepFilter && m.journeyStep !== journeyStepFilter) {
+            return false
+        }
+        return true
+    })
 
     const stats = [
         {
-            label: 'Assigned to Me',
-            value: assignedSouls.length,
+            label: 'Department Souls',
+            value: deptSouls.length,
             iconBg: 'bg-blue-50',
             accent: 'text-blue-600',
-            hint: 'Open assigned souls',
-            onClick: () => assignedTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+            hint: 'View department souls',
+            onClick: () => setActiveTab(TAB_MY_DEPT),
         },
         {
-            label: 'Congregation Members',
-            value: congregationMembers.length,
+            label: 'Assigned to Me',
+            value: assignedSouls.length,
             iconBg: 'bg-green-50',
             accent: 'text-green-600',
-            hint: 'Open congregation list',
-            onClick: () => onNavigate?.('Congregation'),
+            hint: 'View my assigned souls',
+            onClick: () => { setActiveTab(TAB_ASSIGNED); assignedTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
         },
         {
             label: 'Form Submissions',
-            value: 0,
+            value: formSubmissionCount,
             iconBg: 'bg-purple-50',
             accent: 'text-purple-600',
             hint: 'See integration status',
@@ -65,13 +132,33 @@ function NewBelieversView({ user, onNavigate }) {
         },
     ]
 
+    // Tab definitions
+    const tabs = [
+        { key: TAB_MY_DEPT, label: `${department || 'My Dept'} Souls`, count: deptSouls.length },
+        { key: TAB_ASSIGNED, label: 'Assigned to Me', count: assignedSouls.length },
+        { key: TAB_PEOPLE_FLOW, label: 'People Flow', count: null },
+    ]
+    if (canViewCrossDept && otherDept) {
+        tabs.splice(2, 0, { key: TAB_CROSS_DEPT, label: `${otherDept} Souls`, count: crossDeptSouls.length })
+    }
+
+    const tabLabel = activeTab === TAB_ASSIGNED
+        ? 'My Assigned Souls'
+        : activeTab === TAB_CROSS_DEPT
+            ? `${otherDept} Department Souls`
+            : `${department || 'Department'} Souls`
+
+    const isReadOnly = !canEdit || activeTab === TAB_CROSS_DEPT
+
     return (
         <div className="space-y-6">
             {/* Header */}
             <div>
-                <h2 className="text-2xl font-semibold text-blue-900">My Souls</h2>
+                <h2 className="text-xl md:text-2xl font-semibold text-blue-900">My Souls</h2>
                 <p className="text-sm text-gray-500 mt-0.5">
-                    Welcome, {user?.name}. Here are the people assigned to you for follow-up and care.
+                    Welcome, {user?.name}. {isLeader
+                        ? `Manage souls in the ${department} department.`
+                        : `View souls in the ${department} department.`}
                 </p>
             </div>
 
@@ -112,14 +199,98 @@ function NewBelieversView({ user, onNavigate }) {
                 </div>
             </div>
 
-            {/* Assigned souls table */}
+            {/* Tab bar */}
+            <div className="flex gap-1 border-b border-gray-200 overflow-x-auto">
+                {tabs.map(tab => (
+                    <button
+                        key={tab.key}
+                        onClick={() => { setActiveTab(tab.key); setJourneyStepFilter(null) }}
+                        className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                            activeTab === tab.key
+                                ? 'border-blue-600 text-blue-600'
+                                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                        }`}
+                    >
+                        {tab.label}
+                        {tab.count !== null && (
+                            <span className="ml-1.5 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                                {tab.count}
+                            </span>
+                        )}
+                    </button>
+                ))}
+            </div>
+
+            {/* People Flow View */}
+            {activeTab === TAB_PEOPLE_FLOW && (
+                <div className="space-y-4">
+                    <div className="rounded-xl bg-white shadow-sm border border-gray-200 p-6">
+                        <h3 className="text-base font-semibold text-gray-800 mb-4">Journey Steps</h3>
+                        <p className="text-xs text-gray-500 mb-4">Click a step to filter souls by that stage. Shows counts for {department} department.</p>
+                        {journeyStats ? (
+                            <div className="space-y-3">
+                                {journeyStats.steps?.map(step => (
+                                    <button
+                                        key={step.name}
+                                        onClick={() => {
+                                            setJourneyStepFilter(step.name)
+                                            setActiveTab(TAB_MY_DEPT)
+                                        }}
+                                        className="w-full flex items-center justify-between rounded-lg border border-gray-200 p-4 hover:bg-gray-50 transition-colors text-left"
+                                    >
+                                        <div>
+                                            <p className="font-medium text-gray-800">{step.label}</p>
+                                            <p className="text-xs text-gray-400 mt-0.5">Click to filter souls list</p>
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5 justify-end">
+                                            {step.counts.not_started > 0 && (
+                                                <span className="inline-block rounded-full px-2.5 py-1 text-xs font-medium bg-yellow-50 text-yellow-600 border border-yellow-200">
+                                                    {step.counts.not_started} Not Started
+                                                </span>
+                                            )}
+                                            {step.counts.pending > 0 && (
+                                                <span className="inline-block rounded-full px-2.5 py-1 text-xs font-medium bg-blue-50 text-blue-600 border border-blue-200">
+                                                    {step.counts.pending} Pending
+                                                </span>
+                                            )}
+                                            {step.counts.in_progress > 0 && (
+                                                <span className="inline-block rounded-full px-2.5 py-1 text-xs font-medium bg-sky-50 text-sky-600 border border-sky-200">
+                                                    {step.counts.in_progress} In Progress
+                                                </span>
+                                            )}
+                                            {step.counts.completed > 0 && (
+                                                <span className="inline-block rounded-full px-2.5 py-1 text-xs font-medium bg-green-50 text-green-600 border border-green-200">
+                                                    {step.counts.completed} Completed
+                                                </span>
+                                            )}
+                                            {step.total === 0 && (
+                                                <span className="text-xs text-gray-400">No souls</span>
+                                            )}
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-center py-8">
+                                <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600 mx-auto" />
+                                <p className="text-sm text-gray-400 mt-2">Loading journey stats...</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* Souls table */}
+            {activeTab !== TAB_PEOPLE_FLOW && (
             <div ref={assignedTableRef} className="rounded-xl bg-white shadow-sm border border-gray-200 overflow-hidden">
-                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-4 sm:px-6 py-4 border-b border-gray-200">
                     <h3 className="text-base font-semibold text-gray-800">
-                        My Assigned Souls
-                        <span className="ml-2 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-600 border border-blue-100">
-                            {assignedSouls.length}
-                        </span>
+                        {tabLabel}
+                        {isReadOnly && (
+                            <span className="ml-2 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-500 border border-gray-200">
+                                Read-only
+                            </span>
+                        )}
                     </h3>
                     <div className="relative">
                         <img
@@ -132,7 +303,7 @@ function NewBelieversView({ user, onNavigate }) {
                             placeholder="Search..."
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            className="rounded-lg border border-gray-200 py-1.5 pl-10 pr-3 text-sm text-gray-600 focus:border-blue-500 focus:outline-none w-48"
+                            className="w-full sm:w-48 rounded-lg border border-gray-200 py-1.5 pl-10 pr-3 text-sm text-gray-600 focus:border-blue-500 focus:outline-none"
                         />
                     </div>
                 </div>
@@ -140,13 +311,15 @@ function NewBelieversView({ user, onNavigate }) {
                 {filteredSouls.length === 0 ? (
                     <div className="px-6 py-12 text-center">
                         <p className="text-sm font-medium text-gray-500 mb-1">
-                            {assignedSouls.length === 0
-                                ? 'No souls assigned to you yet.'
+                            {displaySouls.length === 0
+                                ? activeTab === TAB_ASSIGNED
+                                    ? 'No souls assigned to you yet.'
+                                    : 'No souls in this department yet.'
                                 : 'No results match your search.'}
                         </p>
                         <p className="text-xs text-gray-400">
-                            {assignedSouls.length === 0
-                                ? 'Souls are assigned when someone fills in a connected intake form, or when an admin manually assigns them.'
+                            {displaySouls.length === 0 && activeTab === TAB_ASSIGNED
+                                ? 'Souls are assigned when someone fills in a connected intake form, or when a leader manually assigns them.'
                                 : ''}
                         </p>
                     </div>
@@ -155,30 +328,53 @@ function NewBelieversView({ user, onNavigate }) {
                         <table className="w-full text-left text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200 text-xs uppercase text-gray-400">
-                                    <th className="px-6 py-3 font-medium">Name</th>
-                                    <th className="px-6 py-3 font-medium">Category</th>
-                                    <th className="px-6 py-3 font-medium">Phone</th>
-                                    <th className="px-6 py-3 font-medium">Last Attendance</th>
-                                    <th className="px-6 py-3 font-medium">Status</th>
+                                    <th className="px-4 md:px-6 py-3 font-medium">Name</th>
+                                    <th className="hidden md:table-cell px-6 py-3 font-medium">Soul Status</th>
+                                    <th className="hidden lg:table-cell px-6 py-3 font-medium">Journey</th>
+                                    <th className="px-4 md:px-6 py-3 font-medium">Phone</th>
+                                    <th className="hidden lg:table-cell px-6 py-3 font-medium">Last Attendance</th>
+                                    <th className="px-4 md:px-6 py-3 font-medium">Status</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {filteredSouls.map((m, idx) => {
-                                    const cat = MEMBER_CATEGORIES.find(c => c.value === m.category)
-                                    const styles = cat ? CATEGORY_STYLES[cat.color] : null
+                                    const soulStatusObj = SOUL_STATUSES.find(s => s.value === m.soulStatus)
+                                    const soulStyle = SOUL_STATUS_STYLES[m.soulStatus] || {}
+                                    const journeyStepObj = JOURNEY_STEPS.find(s => s.value === m.journeyStep)
+                                    const stepStyle = STEP_STATUS_STYLES[m.journeyStepStatus] || {}
                                     return (
-                                        <tr key={m.id} className={`border-b border-gray-100 ${idx % 2 === 1 ? 'bg-gray-50' : 'bg-white'}`}>
-                                            <td className="px-6 py-3 font-medium text-gray-800">{m.name}</td>
-                                            <td className="px-6 py-3">
-                                                {styles && (
-                                                    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium border ${styles.badge}`}>
-                                                        {cat.label}
+                                        <tr
+                                            key={m.id}
+                                            onClick={() => setSelectedSoulId(m.id)}
+                                            className={`border-b border-gray-100 cursor-pointer transition-colors hover:bg-blue-50 ${idx % 2 === 1 ? 'bg-gray-50' : 'bg-white'}`}
+                                        >
+                                            <td className="px-4 md:px-6 py-3 font-medium text-blue-600 hover:underline">{m.name}</td>
+                                            <td className="hidden md:table-cell px-6 py-3">
+                                                {soulStatusObj ? (
+                                                    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium border ${soulStyle.badge}`}>
+                                                        {soulStatusObj.label}
                                                     </span>
+                                                ) : (
+                                                    <span className="text-gray-400 text-xs">—</span>
                                                 )}
                                             </td>
-                                            <td className="px-6 py-3 text-gray-600">{m.phone || '—'}</td>
-                                            <td className="px-6 py-3 text-gray-600">{m.lastAttendance || '—'}</td>
-                                            <td className="px-6 py-3">
+                                            <td className="hidden lg:table-cell px-6 py-3">
+                                                {journeyStepObj ? (
+                                                    <div className="flex flex-col gap-1">
+                                                        <span className="text-xs text-gray-600">{journeyStepObj.label}</span>
+                                                        {m.journeyStepStatus && (
+                                                            <span className={`inline-block w-fit rounded-full px-2 py-0.5 text-[10px] font-medium border ${stepStyle.badge}`}>
+                                                                {m.journeyStepStatus.replace('_', ' ')}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-gray-400 text-xs">Not started</span>
+                                                )}
+                                            </td>
+                                            <td className="px-4 md:px-6 py-3 text-gray-600">{m.phone || '—'}</td>
+                                            <td className="hidden lg:table-cell px-6 py-3 text-gray-600">{m.lastAttendance || '—'}</td>
+                                            <td className="px-4 md:px-6 py-3">
                                                 <span className={`inline-block rounded-full px-3 py-1 text-xs font-medium
                                                     ${m.status === 'Active'
                                                         ? 'bg-green-50 text-green-600 border border-green-200'
@@ -195,6 +391,31 @@ function NewBelieversView({ user, onNavigate }) {
                     </div>
                 )}
             </div>
+            )}
+
+            {/* Journey step filter indicator */}
+            {journeyStepFilter && (
+                <div className="rounded-lg bg-blue-50 border border-blue-200 px-4 py-2 flex items-center justify-between">
+                    <span className="text-sm text-blue-700">
+                        Filtering by journey step: <strong>{journeyStepFilter === 'unassigned' ? 'Unassigned' : JOURNEY_STEPS.find(s => s.value === journeyStepFilter)?.label}</strong>
+                    </span>
+                    <button
+                        onClick={() => setJourneyStepFilter(null)}
+                        className="text-xs text-blue-600 hover:text-blue-800 font-medium"
+                    >
+                        Clear filter
+                    </button>
+                </div>
+            )}
+
+            {/* Soul Details Modal */}
+            {selectedSoulId && (
+                <SoulDetailsPage
+                    soulId={selectedSoulId}
+                    onClose={() => setSelectedSoulId(null)}
+                    onSoulUpdated={handleSoulUpdated}
+                />
+            )}
         </div>
     )
 }

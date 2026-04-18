@@ -11,7 +11,7 @@ function AttendanceOverview({ members, records, weeks }) {
     return (
         <div className="space-y-4">
             {/* View toggle */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h3 className="text-base font-semibold text-gray-800">6-Week Overview</h3>
                 <div className="flex gap-2">
                     {['grid', 'chart'].map(mode => (
@@ -33,7 +33,8 @@ function AttendanceOverview({ members, records, weeks }) {
             {viewMode === 'chart' ? (
                 <AttendanceChart members={members} records={records} weeks={weeks} />
             ) : (
-                <div className="rounded-xl bg-white shadow-sm p-6 border border-gray-200">
+                <div className="rounded-xl bg-white shadow-sm p-4 sm:p-6 border border-gray-200">
+                    <p className="text-xs text-gray-400 mb-2 md:hidden">Scroll horizontally to see all weeks →</p>
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
                             <thead>

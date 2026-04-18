@@ -17,11 +17,17 @@ function MemberForm({ onClose, existingMember }) {
     const { addMember, updateMember } = useMembers()
     const isEditing = Boolean(existingMember)
 
-    const [form, setForm] = useState(
-        existingMember
-            ? { ...existingMember }
-            : { ...emptyForm }
-    )
+    const [form, setForm] = useState(() => {
+        if (existingMember) {
+            // Enforce: members with departments are always Serving
+            const hasDepartments = existingMember.departments?.length > 0
+            return {
+                ...existingMember,
+                memberType: hasDepartments ? 'Serving' : existingMember.memberType,
+            }
+        }
+        return { ...emptyForm }
+    })
     const [errors, setErrors] = useState({})
 
     function handleChange(e) {
@@ -33,11 +39,14 @@ function MemberForm({ onClose, existingMember }) {
     function toggleDepartment(dept) {
         setForm(prev => {
             const has = prev.departments.includes(dept)
+            const newDepartments = has
+                ? prev.departments.filter(d => d !== dept)
+                : [...prev.departments, dept]
             return {
                 ...prev,
-                departments: has
-                    ? prev.departments.filter(d => d !== dept)
-                    : [...prev.departments, dept],
+                departments: newDepartments,
+                // Auto-set to Serving when any department is selected
+                memberType: newDepartments.length > 0 ? 'Serving' : prev.memberType,
             }
         })
     }
@@ -69,7 +78,7 @@ function MemberForm({ onClose, existingMember }) {
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
             <div
                 className="w-full max-w-lg rounded-3xl bg-white shadow-xl max-h-[90vh] flex flex-col overflow-hidden"
                 onClick={e => e.stopPropagation()}
@@ -108,11 +117,16 @@ function MemberForm({ onClose, existingMember }) {
                             name="memberType"
                             value={form.memberType}
                             onChange={handleChange}
-                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            disabled={form.departments.length > 0}
+                            className={`w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500
+                                ${form.departments.length > 0 ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                         >
                             <option value="Congregation">Congregation</option>
                             <option value="Serving">Serving</option>
                         </select>
+                        {form.departments.length > 0 && (
+                            <p className="mt-1 text-xs text-gray-500">Members in departments are automatically Serving members</p>
+                        )}
                     </div>
 
                     {/* Category */}
@@ -213,7 +227,7 @@ function MemberForm({ onClose, existingMember }) {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
+                    <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-2 border-t border-gray-100">
                         <button
                             type="button"
                             onClick={onClose}

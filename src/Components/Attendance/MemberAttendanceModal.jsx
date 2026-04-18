@@ -39,7 +39,7 @@ function MemberAttendanceModal({ member, records, weeks, onClose }) {
     const rate = totalSessions > 0 ? Math.round((attended / totalSessions) * 100) : 0
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
             <div
                 className="w-full max-w-lg rounded-3xl bg-white shadow-xl max-h-[90vh] overflow-y-auto"
                 onClick={e => e.stopPropagation()}

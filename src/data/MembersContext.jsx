@@ -1,32 +1,82 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, useEffect } from 'react'
 import { MembersContext, seedMembers } from './constants'
 import { buildSeedRecords, getRecentWeeks, computeAbsentStreak } from './attendanceHelpers'
-
-let nextId = seedMembers.length + 1
-let nextRegisterId = 1
+import * as api from './api'
 
 export function MembersProvider({ children }) {
-    const [members, setMembers] = useState(seedMembers)
-    const [attendanceRecords, setAttendanceRecords] = useState(() => buildSeedRecords(seedMembers))
+    const [members, setMembers] = useState([])
+    const [attendanceRecords, setAttendanceRecords] = useState([])
     const [registers, setRegisters] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState(null)
+
+    // ── Fetch from API on mount, fall back to seed data ─────────
+    useEffect(() => {
+        let cancelled = false
+        async function load() {
+            try {
+                const [apiMembers, apiAttendance, apiRegisters] = await Promise.all([
+                    api.fetchMembers(),
+                    api.fetchAttendance(),
+                    api.fetchRegisters(),
+                ])
+                if (cancelled) return
+                setMembers(apiMembers.length > 0 ? apiMembers : seedMembers)
+                setAttendanceRecords(apiAttendance.length > 0 ? apiAttendance : buildSeedRecords(seedMembers))
+                setRegisters(apiRegisters)
+                setError(null)
+            } catch (err) {
+                if (cancelled) return
+                console.warn('API unavailable, using seed data:', err.message)
+                setMembers(seedMembers)
+                setAttendanceRecords(buildSeedRecords(seedMembers))
+                setRegisters([])
+                setError(err.message)
+            } finally {
+                if (!cancelled) setLoading(false)
+            }
+        }
+        load()
+        return () => { cancelled = true }
+    }, [])
 
     // ── Member CRUD ──────────────────────────────────────────────
-    function addMember(member) {
-        const newMember = { ...member, id: nextId++ }
-        setMembers(prev => [...prev, newMember])
-        return newMember
+    async function addMember(member) {
+        try {
+            const created = await api.createMember(member)
+            setMembers(prev => [...prev, created])
+            return created
+        } catch (err) {
+            console.error('Failed to create member:', err)
+            // Fallback: add locally with temp id
+            const fallback = { ...member, id: `temp_${Date.now()}` }
+            setMembers(prev => [...prev, fallback])
+            return fallback
+        }
     }
 
-    function updateMember(id, updates) {
-        setMembers(prev => prev.map(m => m.id === id ? { ...m, ...updates } : m))
+    async function updateMember(id, updates) {
+        try {
+            const updated = await api.updateMember(id, updates)
+            setMembers(prev => prev.map(m => m.id === id ? updated : m))
+        } catch (err) {
+            console.error('Failed to update member:', err)
+            setMembers(prev => prev.map(m => m.id === id ? { ...m, ...updates } : m))
+        }
     }
 
-    function deleteMember(id) {
+    async function deleteMember(id) {
+        try {
+            await api.deleteMember(id)
+        } catch (err) {
+            console.error('Failed to delete member from API:', err)
+        }
         setMembers(prev => prev.filter(m => m.id !== id))
     }
 
     // ── Attendance records ───────────────────────────────────────
-    const toggleAttendance = useCallback((memberId, weekOf, day) => {
+    const toggleAttendance = useCallback(async (memberId, weekOf, day) => {
+        // Optimistic local update
         setAttendanceRecords(prev => {
             const idx = prev.findIndex(
                 r => r.memberId === memberId && r.weekOf === weekOf && r.day === day
@@ -38,6 +88,12 @@ export function MembersProvider({ children }) {
             }
             return [...prev, { memberId, weekOf, day, present: true }]
         })
+
+        try {
+            await api.toggleAttendance({ memberId, weekOf, day })
+        } catch (err) {
+            console.error('Failed to toggle attendance:', err)
+        }
     }, [])
 
     const getAttendance = useCallback((memberId, weekOf, day) => {
@@ -48,10 +104,17 @@ export function MembersProvider({ children }) {
     }, [attendanceRecords])
 
     // ── Registers ────────────────────────────────────────────────
-    function createRegister({ name, serviceDay, date }) {
-        const reg = { id: nextRegisterId++, name, serviceDay, date, memberIds: [] }
-        setRegisters(prev => [...prev, reg])
-        return reg
+    async function createRegister({ name, serviceDay, date }) {
+        try {
+            const reg = await api.createRegister({ name, serviceDay, date })
+            setRegisters(prev => [...prev, reg])
+            return reg
+        } catch (err) {
+            console.error('Failed to create register:', err)
+            const fallback = { id: `temp_${Date.now()}`, name, serviceDay, date, memberIds: [] }
+            setRegisters(prev => [...prev, fallback])
+            return fallback
+        }
     }
 
     function addToRegister(registerId, memberId) {
@@ -70,7 +133,12 @@ export function MembersProvider({ children }) {
         ))
     }
 
-    function deleteRegister(registerId) {
+    async function deleteRegister(registerId) {
+        try {
+            await api.deleteRegister(registerId)
+        } catch (err) {
+            console.error('Failed to delete register:', err)
+        }
         setRegisters(prev => prev.filter(r => r.id !== registerId))
     }
 
@@ -96,6 +164,7 @@ export function MembersProvider({ children }) {
         absentMembers, absentStreak,
         attendanceRecords, toggleAttendance, getAttendance,
         registers, createRegister, addToRegister, removeFromRegister, deleteRegister,
+        loading, error,
     }
 
     return (

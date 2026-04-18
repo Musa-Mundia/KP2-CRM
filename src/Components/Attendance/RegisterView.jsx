@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { SERVICE_DAYS, MEMBER_CATEGORIES, CATEGORY_STYLES } from '../../data/constants'
 import { useMembers } from '../../data/useMembers'
 import PrintRegister from './PrintRegister'
+import searchIcon from '../../assets/search-loading-svgrepo-com.svg'
 
 function RegisterView() {
     const { members, registers, createRegister, addToRegister, removeFromRegister, deleteRegister } = useMembers()
@@ -46,11 +47,11 @@ function RegisterView() {
 
     return (
         <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h3 className="text-base font-semibold text-gray-800">Service Registers</h3>
                 <button
                     onClick={() => setShowCreate(true)}
-                    className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+                    className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors w-full sm:w-auto"
                 >
                     + Create Register
                 </button>
@@ -131,14 +132,14 @@ function RegisterView() {
                     {selectedRegister ? (
                         <div className="rounded-xl bg-white shadow-sm border border-gray-200 overflow-hidden">
                             {/* Register header */}
-                            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+                            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between px-4 sm:px-6 py-4 border-b border-gray-200">
                                 <div>
                                     <h4 className="text-lg font-semibold text-gray-800">{selectedRegister.name}</h4>
                                     <p className="text-xs text-gray-500">
                                         {selectedRegister.serviceDay} &mdash; {new Date(selectedRegister.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                                     </p>
                                 </div>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap gap-2">
                                     <button
                                         onClick={() => { setShowMemberPicker(!showMemberPicker); setPickerSearch(''); setPickerCategory('all') }}
                                         className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors no-print
@@ -169,7 +170,7 @@ function RegisterView() {
                                 <div className="border-b border-gray-200">
                                     {/* Search + category filter */}
                                     <div className="px-6 py-3 bg-gray-50 border-b border-gray-100 flex flex-wrap items-center gap-3">
-                                        <div className="relative flex-1 min-w-[180px]">
+                                        <div className="relative flex-1 min-w-0 w-full sm:min-w-[180px] sm:w-auto">
                                             <img
                                                 src={searchIcon}
                                                 alt=""

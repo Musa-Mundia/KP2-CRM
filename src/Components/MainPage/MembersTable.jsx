@@ -5,8 +5,6 @@ import searchIcon from '../../assets/search-loading-svgrepo-com.svg'
 
 const PAGE_SIZE = 8
 
-const columns = ['Member Name', 'Type', 'Phone Number', 'Email', 'Departments', 'Status']
-
 function MembersTable({ navigationRequest = null }) {
     const { members } = useMembers()
     const [search, setSearch] = useState('')
@@ -73,10 +71,10 @@ function MembersTable({ navigationRequest = null }) {
     return (
         <div className="rounded-xl bg-white shadow-sm">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-gray-300 px-8 py-7">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-gray-300 px-4 sm:px-8 py-5 sm:py-7">
                 <div>
                     <h3 className="text-lg font-semibold text-gray-800">All Members</h3>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm text-blue-600">{members.filter(m => m.status === 'Active').length} Active Members</p>
                         {statusFilter !== 'all' && (
                             <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-600">
@@ -93,8 +91,8 @@ function MembersTable({ navigationRequest = null }) {
                         )}
                     </div>
                 </div>
-                <div className="flex items-center gap-4">
-                    <div className="relative">
+                <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
+                    <div className="relative flex-1 sm:flex-none">
                         <img
                             src={searchIcon}
                             alt=""
@@ -105,7 +103,7 @@ function MembersTable({ navigationRequest = null }) {
                             placeholder="Search"
                             value={search}
                             onChange={handleSearch}
-                            className="rounded-lg border border-gray-200 py-1.5 pl-10 pr-3 text-sm text-gray-600 focus:border-blue-500 focus:outline-none"
+                            className="w-full sm:w-auto rounded-lg border border-gray-200 py-1.5 pl-10 pr-3 text-sm text-gray-600 focus:border-blue-500 focus:outline-none"
                         />
                     </div>
                     <select
@@ -118,7 +116,7 @@ function MembersTable({ navigationRequest = null }) {
                     </select>
                     <button
                         onClick={() => setShowForm(true)}
-                        className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+                        className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors whitespace-nowrap"
                     >
                         + Add Member
                     </button>
@@ -130,15 +128,18 @@ function MembersTable({ navigationRequest = null }) {
                 <table className="w-full text-left text-sm">
                     <thead>
                         <tr className="border-b border-gray-300 text-xs uppercase text-gray-400">
-                            {columns.map((col) => (
-                                <th key={col} className="px-6 py-3 font-medium">{col}</th>
-                            ))}
+                            <th className="px-4 md:px-6 py-3 font-medium">Member Name</th>
+                            <th className="px-4 md:px-6 py-3 font-medium">Type</th>
+                            <th className="px-4 md:px-6 py-3 font-medium">Phone Number</th>
+                            <th className="hidden md:table-cell px-6 py-3 font-medium">Email</th>
+                            <th className="hidden md:table-cell px-6 py-3 font-medium">Departments</th>
+                            <th className="px-4 md:px-6 py-3 font-medium">Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         {paged.length === 0 ? (
                             <tr>
-                                <td colSpan={columns.length} className="px-6 py-12 text-center text-gray-400">
+                                <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
                                     No members found.
                                 </td>
                             </tr>
@@ -150,11 +151,11 @@ function MembersTable({ navigationRequest = null }) {
                                     className={`border-b border-gray-200 cursor-pointer transition-colors hover:bg-blue-50
                                         ${idx % 2 === 1 ? 'bg-gray-50' : 'bg-white'}`}
                                 >
-                                    <td className="px-6 py-3 font-medium text-gray-800">{m.name}</td>
-                                    <td className="px-6 py-3 text-gray-600">{m.memberType}</td>
-                                    <td className="px-6 py-3 text-gray-600">{m.phone}</td>
-                                    <td className="px-6 py-3 text-gray-600">{m.email || '—'}</td>
-                                    <td className="px-6 py-3">
+                                    <td className="px-4 md:px-6 py-3 font-medium text-gray-800">{m.name}</td>
+                                    <td className="px-4 md:px-6 py-3 text-gray-600">{m.memberType}</td>
+                                    <td className="px-4 md:px-6 py-3 text-gray-600">{m.phone}</td>
+                                    <td className="hidden md:table-cell px-6 py-3 text-gray-600">{m.email || '—'}</td>
+                                    <td className="hidden md:table-cell px-6 py-3">
                                         <div className="flex flex-wrap gap-1">
                                             {m.departments.length > 0
                                                 ? m.departments.map(d => (
@@ -166,7 +167,7 @@ function MembersTable({ navigationRequest = null }) {
                                             }
                                         </div>
                                     </td>
-                                    <td className="px-6 py-3">
+                                    <td className="px-4 md:px-6 py-3">
                                         <span className={`inline-block rounded-full px-3 py-1 text-xs font-medium
                                             ${m.status === 'Active'
                                                 ? 'bg-green-50 text-green-600 border border-green-200'
@@ -183,7 +184,7 @@ function MembersTable({ navigationRequest = null }) {
             </div>
 
             {/* Pagination */}
-            <div className="flex items-center justify-between border-t border-gray-100 px-6 py-3">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-gray-100 px-4 sm:px-6 py-3">
                 <p className="text-xs text-gray-400">
                     Showing {filtered.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1} to{' '}
                     {Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length} entries

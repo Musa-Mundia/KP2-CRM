@@ -1,24 +1,5 @@
-import { useState } from 'react'
-
-/**
- * FormIntegrationsPage (Admin only)
- *
- * Framework for connecting external intake forms (e.g. Google Forms, Typeform)
- * to CRM views so that new submissions automatically populate as members
- * assigned to a specific worker/role.
- *
- * Current state: UI scaffold with add/remove integration placeholders.
- * When AWS backend is connected:
- *   – Each integration will have a webhook URL or polling endpoint.
- *   – Incoming payloads will be parsed, mapped to the member schema, and
- *     added via addMember() with assignedCounsellor set appropriately.
- *   – The "sync status" indicators will reflect live data.
- *
- * To extend:
- *   – Add integration config to MembersContext (integrations state).
- *   – Create a backend Lambda / API route to receive form webhooks.
- *   – Map form fields to member fields via the field-mapping UI (placeholder below).
- */
+import { useState, useEffect } from 'react'
+import { fetchFormIntegrations, createFormIntegration, deleteFormIntegration } from '../../data/api'
 
 const INTEGRATION_TARGETS = [
     { value: 'new_believers', label: 'New Believers View' },
@@ -43,22 +24,56 @@ function FormIntegrationsPage() {
     const [integrations, setIntegrations] = useState([])
     const [showAdd, setShowAdd] = useState(false)
     const [form, setForm] = useState({ ...emptyIntegration })
+    const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
+
+    useEffect(() => { loadIntegrations() }, [])
+
+    async function loadIntegrations() {
+        try {
+            setLoading(true)
+            const data = await fetchFormIntegrations()
+            setIntegrations(data)
+        } catch (err) {
+            console.error('Failed to load integrations:', err)
+        } finally {
+            setLoading(false)
+        }
+    }
 
     function handleChange(e) {
         const { name, value } = e.target
         setForm(prev => ({ ...prev, [name]: value }))
     }
 
-    function handleAdd(e) {
+    async function handleAdd(e) {
         e.preventDefault()
-        if (!form.name.trim() || !form.formUrl.trim()) return
-        setIntegrations(prev => [...prev, { ...form, id: Date.now(), status: 'not_connected' }])
-        setForm({ ...emptyIntegration })
-        setShowAdd(false)
+        if (!form.name.trim() || saving) return
+        try {
+            setSaving(true)
+            await createFormIntegration(form)
+            setForm({ ...emptyIntegration })
+            setShowAdd(false)
+            await loadIntegrations()
+        } catch (err) {
+            alert('Failed to create integration: ' + err.message)
+        } finally {
+            setSaving(false)
+        }
     }
 
-    function removeIntegration(id) {
-        setIntegrations(prev => prev.filter(i => i.id !== id))
+    async function removeIntegration(id) {
+        if (!confirm('Remove this integration? Its webhook URL will stop working.')) return
+        try {
+            await deleteFormIntegration(id)
+            await loadIntegrations()
+        } catch (err) {
+            alert('Failed to remove: ' + err.message)
+        }
+    }
+
+    function copyWebhookUrl(url) {
+        navigator.clipboard.writeText(url)
     }
 
     return (
@@ -68,7 +83,7 @@ function FormIntegrationsPage() {
                 <div>
                     <h2 className="text-2xl font-semibold text-blue-900">Form Integrations</h2>
                     <p className="text-sm text-gray-500 mt-0.5">
-                        Connect intake forms so that new submissions automatically appear in worker views
+                        Connect intake forms so that new submissions automatically appear as unassigned souls
                     </p>
                 </div>
                 <button
@@ -83,14 +98,12 @@ function FormIntegrationsPage() {
             <div className="rounded-xl bg-blue-50 border border-blue-200 px-6 py-4">
                 <h4 className="text-sm font-semibold text-blue-800 mb-1">How it works</h4>
                 <ol className="text-xs text-blue-700 space-y-1 list-decimal list-inside">
-                    <li>Add a form integration below (e.g. a Google Form used for new believer sign-ups).</li>
-                    <li>Choose which worker view new submissions should flow into (New Believers or Follow Up).</li>
-                    <li>When the backend is connected, each submission is mapped to a new member record and automatically assigned to the appropriate worker.</li>
-                    <li>Workers will see new souls appear in their <strong>My Souls</strong> view without any manual data entry.</li>
+                    <li>Add a form integration below (e.g. for a new believer sign-up form).</li>
+                    <li>Choose which department new submissions should flow into (New Believers or Follow Up).</li>
+                    <li>Copy the generated <strong>Webhook URL</strong> and paste it into your form provider's webhook settings.</li>
+                    <li>When someone submits the form, the data is sent to the webhook and a new <strong>unassigned soul</strong> is created automatically.</li>
+                    <li>Leaders can then assign a mentor and route the soul through the people flow.</li>
                 </ol>
-                <p className="text-xs text-blue-500 mt-2">
-                    <em>Note: Live sync requires the AWS backend integration to be active. Until then, new entries can be added manually.</em>
-                </p>
             </div>
 
             {/* Add integration form */}
@@ -126,13 +139,12 @@ function FormIntegrationsPage() {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">Form URL / Webhook URL</label>
+                            <label className="block text-xs font-medium text-gray-500 mb-1">Form URL (optional reference)</label>
                             <input
                                 name="formUrl"
                                 value={form.formUrl}
                                 onChange={handleChange}
                                 placeholder="https://forms.gle/..."
-                                required
                                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
                         </div>
@@ -151,12 +163,13 @@ function FormIntegrationsPage() {
                             </select>
                         </div>
 
-                        {/* Field mapping placeholder */}
+                        {/* Webhook info */}
                         <div className="rounded-lg bg-gray-50 border border-dashed border-gray-300 px-4 py-3">
-                            <p className="text-xs font-medium text-gray-600 mb-1">Field Mapping</p>
+                            <p className="text-xs font-medium text-gray-600 mb-1">Webhook URL</p>
                             <p className="text-xs text-gray-400">
-                                Map form fields to member fields (Name, Phone, Category, etc.).
-                                This UI will be enabled once the backend integration is active.
+                                A unique webhook URL will be generated when you save. Send a POST request with
+                                <code className="bg-gray-200 px-1 rounded mx-0.5">{"{ name, phone, email }"}</code>
+                                JSON body to create an unassigned soul.
                             </p>
                         </div>
 
@@ -170,9 +183,10 @@ function FormIntegrationsPage() {
                             </button>
                             <button
                                 type="submit"
-                                className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+                                disabled={saving}
+                                className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
                             >
-                                Save Integration
+                                {saving ? 'Saving...' : 'Save Integration'}
                             </button>
                         </div>
                     </form>
@@ -180,7 +194,12 @@ function FormIntegrationsPage() {
             )}
 
             {/* Integrations list */}
-            {integrations.length === 0 && !showAdd ? (
+            {loading ? (
+                <div className="rounded-xl bg-white shadow-sm border border-gray-200 p-12 text-center">
+                    <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600 mx-auto" />
+                    <p className="text-sm text-gray-400 mt-2">Loading integrations...</p>
+                </div>
+            ) : integrations.length === 0 && !showAdd ? (
                 <div className="rounded-xl bg-white shadow-sm border border-gray-200 p-12 text-center">
                     <p className="text-sm font-medium text-gray-500 mb-1">No integrations configured</p>
                     <p className="text-xs text-gray-400">
@@ -193,25 +212,49 @@ function FormIntegrationsPage() {
                         const provider = FORM_PROVIDERS.find(p => p.value === integration.provider)
                         const target = INTEGRATION_TARGETS.find(t => t.value === integration.target)
                         return (
-                            <div key={integration.id} className="rounded-xl bg-white shadow-sm border border-gray-200 px-6 py-4 flex items-center justify-between">
-                                <div>
-                                    <div className="flex items-center gap-3">
-                                        <h4 className="text-sm font-semibold text-gray-800">{integration.name}</h4>
-                                        <span className="rounded-full bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 text-[10px] font-medium">
-                                            Pending backend
-                                        </span>
+                            <div key={integration.id} className="rounded-xl bg-white shadow-sm border border-gray-200 px-6 py-4">
+                                <div className="flex items-start justify-between">
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-center gap-3">
+                                            <h4 className="text-sm font-semibold text-gray-800">{integration.name}</h4>
+                                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium border ${
+                                                integration.status === 'active'
+                                                    ? 'bg-green-50 text-green-600 border-green-200'
+                                                    : 'bg-gray-50 text-gray-500 border-gray-200'
+                                            }`}>
+                                                {integration.status === 'active' ? 'Active' : 'Paused'}
+                                            </span>
+                                            <span className="rounded-full bg-purple-50 text-purple-600 border border-purple-200 px-2 py-0.5 text-[10px] font-medium">
+                                                {integration.submissionCount} submission{integration.submissionCount !== 1 ? 's' : ''}
+                                            </span>
+                                        </div>
+                                        <p className="text-xs text-gray-500 mt-0.5">
+                                            {provider?.label} → {target?.label}
+                                        </p>
+                                        {integration.webhookUrl && (
+                                            <div className="flex items-center gap-2 mt-2">
+                                                <input
+                                                    type="text"
+                                                    readOnly
+                                                    value={integration.webhookUrl}
+                                                    className="flex-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs text-gray-600 font-mono truncate"
+                                                />
+                                                <button
+                                                    onClick={() => copyWebhookUrl(integration.webhookUrl)}
+                                                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 transition-colors whitespace-nowrap"
+                                                >
+                                                    Copy
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
-                                    <p className="text-xs text-gray-500 mt-0.5">
-                                        {provider?.label} → {target?.label}
-                                    </p>
-                                    <p className="text-xs text-gray-400 mt-0.5 truncate max-w-sm">{integration.formUrl}</p>
+                                    <button
+                                        onClick={() => removeIntegration(integration.id)}
+                                        className="text-xs text-red-500 hover:text-red-700 font-medium transition-colors ml-4"
+                                    >
+                                        Remove
+                                    </button>
                                 </div>
-                                <button
-                                    onClick={() => removeIntegration(integration.id)}
-                                    className="text-xs text-red-500 hover:text-red-700 font-medium transition-colors"
-                                >
-                                    Remove
-                                </button>
                             </div>
                         )
                     })}

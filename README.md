@@ -1,18 +1,75 @@
-# React + Vite
+# KP2 CRM
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A church management system (CRM) for KP2, built to manage members, track attendance, handle communications, and provide role-based dashboards for church staff and leaders.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+**Frontend**
+- React 19 + Vite
+- Tailwind CSS v4
+- Recharts (attendance charts)
 
-## React Compiler
+**Backend**
+- Node.js + Express 5
+- MongoDB + Mongoose
+- dotenv for environment configuration
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+## Features
 
-Note: This will impact Vite dev & build performances.
+- **Member Management** — Add, edit, and view church members. Members are categorized as Serving or Congregation, and further grouped into Normal, University, Core Team, or Children. Mentor assignment is supported.
+- **Attendance Tracking** — Record and view attendance per service/event. Includes attendance charts, statistics, and printable registers.
+- **Departments** — View and manage church departments and their members.
+- **New Believers** — Dedicated view for tracking and following up with new believers.
+- **Messages** — Internal messaging system with unresolved message tracking.
+- **Form Integrations** — Integration hooks for external form submissions.
+- **Role-Based Access** — Different navigation and permissions based on user role (e.g., admin).
+- **Login / Auth** — Login page with role selection. AWS Amplify/Cognito integration is scaffolded and ready to enable.
 
-## Expanding the ESLint configuration
+## Project Structure
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+See `schema.txt` for the full file structure.
+
+## Getting Started
+
+### Prerequisites
+- Node.js 18+
+- MongoDB instance (local or Atlas)
+
+### Frontend
+
+```bash
+cd CRM
+npm install
+npm run dev
+```
+
+### Backend
+
+```bash
+cd CRM/Server
+npm install
+# Add your MongoDB URI and PORT to Server/config.env
+npm run dev
+```
+
+The backend runs on `http://localhost:3000` by default. The frontend Vite dev server proxies API requests accordingly.
+
+## Environment Variables
+
+Create `Server/config.env` with the following:
+
+```
+MONGO_URI=your_mongodb_connection_string
+PORT=3000
+```
+
+## API Endpoints
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET/POST | `/api/members` | List or create members |
+| GET/PUT/DELETE | `/api/members/:id` | Get, update, or delete a member |
+| GET/POST | `/api/attendance` | List or record attendance |
+| GET/POST | `/api/registers` | List or create attendance registers |
+| GET/POST | `/api/messages` | List or send messages |
+| GET | `/api/health` | Server health check |

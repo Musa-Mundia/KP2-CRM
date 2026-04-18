@@ -10,6 +10,13 @@ const membersRoutes = require('./routes/members')
 const attendanceRoutes = require('./routes/attendance')
 const registersRoutes = require('./routes/registers')
 const messagesRoutes = require('./routes/messages')
+const departmentRolesRoutes = require('./routes/departmentRoles')
+const soulsRoutes = require('./Routes/souls')
+const formIntegrationsRoutes = require('./Routes/formIntegrations')
+const webhooksRoutes = require('./Routes/webhooks')
+
+// Import scheduler
+const scheduler = require('./jobs/scheduler')
 
 const app = express()
 
@@ -22,6 +29,10 @@ app.use('/api/members', membersRoutes)
 app.use('/api/attendance', attendanceRoutes)
 app.use('/api/registers', registersRoutes)
 app.use('/api/messages', messagesRoutes)
+app.use('/api/department-roles', departmentRolesRoutes)
+app.use('/api/souls', soulsRoutes)
+app.use('/api/form-integrations', formIntegrationsRoutes)
+app.use('/api/webhooks', webhooksRoutes)
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -40,5 +51,8 @@ const PORT = process.env.PORT || 3000
 connectDB().then(() => {
     app.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`)
+
+        // Initialize job scheduler
+        scheduler.init()
     })
 })
