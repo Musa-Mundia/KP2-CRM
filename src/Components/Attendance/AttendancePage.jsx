@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useMembers } from '../../data/useMembers'
 import { useMessages } from '../../data/useMessages'
 import { useUser } from '../../data/useUser'
@@ -14,7 +15,9 @@ const TABS = [
     { key: 'registers', label: 'Registers' },
 ]
 
-function AttendancePage({ navigationRequest = null, onNavigate = null }) {
+function AttendancePage() {
+    const [searchParams] = useSearchParams()
+    const navigate = useNavigate()
     const { members, attendanceRecords, absentStreak } = useMembers()
     const { messages, resolveMessage, resolvedMemberIds } = useMessages()
     const { user, role, department, permissions } = useUser()
@@ -22,15 +25,15 @@ function AttendancePage({ navigationRequest = null, onNavigate = null }) {
     const weeks = useMemo(() => getRecentWeeks(6), [])
     const [selectedWeek, setSelectedWeek] = useState(fmt(weeks[weeks.length - 1]))
     const [selectedDay, setSelectedDay] = useState('Sunday')
-    const [activeTab, setActiveTab] = useState('log')
-    const [memberFilter, setMemberFilter] = useState('all')
+    const [activeTab, setActiveTab] = useState(searchParams.get('activeTab') ?? 'log')
+    const [memberFilter, setMemberFilter] = useState(searchParams.get('memberFilter') ?? 'all')
 
     useEffect(() => {
-        if (!navigationRequest) return
-
-        setActiveTab(navigationRequest.activeTab ?? 'log')
-        setMemberFilter(navigationRequest.memberFilter ?? 'all')
-    }, [navigationRequest])
+        const tab = searchParams.get('activeTab')
+        const filter = searchParams.get('memberFilter')
+        if (tab) setActiveTab(tab)
+        if (filter) setMemberFilter(filter)
+    }, [searchParams])
 
     // Stats for the selected week/day
     const weekRecords = useMemo(
@@ -153,14 +156,12 @@ function AttendancePage({ navigationRequest = null, onNavigate = null }) {
                             </span>
                         ))}
                     </div>
-                    {onNavigate && (
-                        <button
-                            onClick={() => onNavigate('Messages')}
-                            className="mt-3 text-xs font-medium text-red-600 hover:text-red-800 hover:underline transition-colors"
-                        >
-                            View all in Messages →
-                        </button>
-                    )}
+                    <button
+                        onClick={() => navigate('/messages')}
+                        className="mt-3 text-xs font-medium text-red-600 hover:text-red-800 hover:underline transition-colors"
+                    >
+                        View all in Messages →
+                    </button>
                 </div>
             )}
         </div>

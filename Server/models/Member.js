@@ -83,6 +83,13 @@ const memberSchema = new mongoose.Schema({
         type: Date,
         default: null,
     },
+    // Notes about this member (general observations, follow-up records, etc.)
+    notes: [{
+        content: { type: String, required: true },
+        type: { type: String, enum: ['note', 'action', 'status_change', 'concern'], default: 'note' },
+        createdBy: { type: String, default: '' },
+        createdAt: { type: Date, default: Date.now },
+    }],
 }, { timestamps: true })
 
 memberSchema.index({ email: 1 }, { sparse: true })

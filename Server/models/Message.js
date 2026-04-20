@@ -24,7 +24,7 @@ const messageSchema = new mongoose.Schema({
     },
     type: {
         type: String,
-        enum: ['attendance_alert', 'manual', 'leader_direct', 'general_chat', 'update_reminder'],
+        enum: ['attendance_alert', 'manual', 'leader_direct', 'general_chat', 'update_reminder', 'concern_notification'],
         default: 'manual',
     },
     channel: {

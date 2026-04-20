@@ -1,10 +1,15 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { MessageProvider } from './data/MessageContext'
+import { ConcernProvider } from './data/ConcernContext'
 import { UserProvider } from './data/UserContext'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 import LoginPage from './Components/Login/Login'
 import Dashboard from './Components/MainPage/Dashboard'
 import { MembersProvider } from './data/MembersContext'
+import { routes } from './routes'
+import { useUser } from './data/useUser'
+import { authMe, authLogout, getLoginUrl } from './data/api'
 
 
 // ── AWS Amplify (uncomment when ready) ──────────────────────────
@@ -17,39 +22,99 @@ import { MembersProvider } from './data/MembersContext'
 // Set to false to require the login form
 const SKIP_AUTH = false
 
+function ProtectedRoutes({ onLogout }) {
+    const { navItems } = useUser()
+    const allowedLabels = new Set(navItems.map(i => i.label))
+    const defaultPath = navItems[0]?.path ?? '/'
+
+    return (
+        <Routes>
+            <Route element={<Dashboard onLogout={onLogout} />}>
+                {routes
+                    .filter(r => allowedLabels.has(r.label))
+                    .map(r => (
+                        <Route key={r.path} path={r.path} element={r.element} />
+                    ))
+                }
+                <Route path="*" element={<Navigate to={defaultPath} replace />} />
+            </Route>
+        </Routes>
+    )
+}
+
 function App() {
     const [user, setUser] = useState(
         SKIP_AUTH ? { name: 'Admin', role: 'system_admin', department: null } : null
     )
+    const [authLoading, setAuthLoading] = useState(!SKIP_AUTH)
 
-    // TODO: On mount, check for an existing Cognito session:
-    //   useEffect(() => {
-    //     fetchAuthSession()
-    //       .then(session => { /* restore user from session tokens */ })
-    //       .catch(() => setUser(null))
-    //   }, [])
+    // On mount, check for an existing session cookie via /api/auth/me
+    useEffect(() => {
+        if (SKIP_AUTH) return
+        authMe()
+            .then(sessionUser => {
+                if (sessionUser) {
+                    // Map Cognito user to app user shape
+                    // TODO: Map cognitoGroups to role/department once Cognito groups are configured
+                    setUser({
+                        name: sessionUser.name || sessionUser.email,
+                        role: sessionUser.role || 'system_admin',
+                        department: sessionUser.department || null,
+                    })
+                }
+            })
+            .catch(() => setUser(null))
+            .finally(() => setAuthLoading(false))
+    }, [])
 
     function handleLogin(name, role, department) {
         setUser({ name, role, department: department || null })
     }
 
-    function handleLogout() {
-        // TODO: await signOut() from aws-amplify/auth
-        setUser(null)
+    async function handleLogout() {
+        try {
+            const { logoutUrl } = await authLogout()
+            setUser(null)
+            // Redirect to Cognito logout to clear Cognito session too
+            if (logoutUrl) window.location.href = logoutUrl
+        } catch {
+            // If API logout fails, still clear local state
+            setUser(null)
+        }
+    }
+
+    function handleCognitoLogin() {
+        window.location.href = getLoginUrl()
+    }
+
+    if (authLoading) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-blue-600">
+                <div className="text-white text-lg">Loading...</div>
+            </div>
+        )
     }
 
     if (!user) {
-        return <LoginPage onLogin={handleLogin} />
+        return (
+            <BrowserRouter>
+                <LoginPage onLogin={handleLogin} onCognitoLogin={handleCognitoLogin} />
+            </BrowserRouter>
+        )
     }
 
     return (
-        <MembersProvider>
-            <UserProvider user={user}>
-                <MessageProvider>
-                    <Dashboard user={user} onLogout={handleLogout} />
-                </MessageProvider>
-            </UserProvider>
-        </MembersProvider>
+        <BrowserRouter>
+            <MembersProvider>
+                <UserProvider user={user}>
+                    <MessageProvider>
+                        <ConcernProvider>
+                            <ProtectedRoutes onLogout={handleLogout} />
+                        </ConcernProvider>
+                    </MessageProvider>
+                </UserProvider>
+            </MembersProvider>
+        </BrowserRouter>
     )
 }
 

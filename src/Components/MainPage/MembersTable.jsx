@@ -1,26 +1,28 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMembers } from '../../data/useMembers'
 import MemberForm from '../MemberForm/MemberForm'
 import searchIcon from '../../assets/search-loading-svgrepo-com.svg'
 
 const PAGE_SIZE = 8
 
-function MembersTable({ navigationRequest = null }) {
+function MembersTable() {
+    const [searchParams] = useSearchParams()
     const { members } = useMembers()
     const [search, setSearch] = useState('')
     const [sortOrder, setSortOrder] = useState('Newest')
     const [page, setPage] = useState(1)
     const [showForm, setShowForm] = useState(false)
     const [editingMember, setEditingMember] = useState(null)
-    const [statusFilter, setStatusFilter] = useState('all')
+    const [statusFilter, setStatusFilter] = useState(searchParams.get('statusFilter') ?? 'all')
 
     useEffect(() => {
-        if (!navigationRequest) return
-
+        const sf = searchParams.get('statusFilter')
         setSearch('')
         setPage(1)
-        setStatusFilter(navigationRequest.statusFilter ?? 'all')
-    }, [navigationRequest])
+        if (sf) setStatusFilter(sf)
+        else setStatusFilter('all')
+    }, [searchParams])
 
     const filtered = useMemo(() => {
         let list = [...members]

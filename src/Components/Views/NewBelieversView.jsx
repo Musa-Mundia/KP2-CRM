@@ -21,7 +21,7 @@ function getOtherSoulDept(role) {
     return null
 }
 
-function NewBelieversView({ onNavigate }) {
+function NewBelieversView() {
     const { members, refreshMembers } = useMembers()
     const { user, role, department, permissions } = useUser()
     const [search, setSearch] = useState('')

@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { useMembers } from '../../data/useMembers'
 import { useMessages } from '../../data/useMessages'
 import { useUser } from '../../data/useUser'
@@ -5,7 +6,8 @@ import { useUser } from '../../data/useUser'
 const statCardButtonClass = 'flex items-center gap-4 rounded-xl bg-white p-5 shadow-sm transition-all hover:scale-105 hover:shadow-md border border-gray-200 text-left w-full group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2'
 const statCardHintClass = 'text-xs text-blue-500 opacity-0 transition-opacity mt-0.5 group-hover:opacity-100 group-focus-visible:opacity-100'
 
-function StatsCards({ onNavigate }) {
+function StatsCards() {
+    const navigate = useNavigate()
     const { members, absentMembers } = useMembers()
     const { messages, resolveMessage, resolvedMemberIds } = useMessages()
     const { user } = useUser()
@@ -26,7 +28,7 @@ function StatsCards({ onNavigate }) {
             iconBg: 'bg-blue-50',
             accent: 'text-blue-600',
             hint: 'View all members',
-            onClick: () => onNavigate?.('All Members', { scope: 'all' }),
+            onClick: () => navigate('/all-members'),
         },
         {
             label: 'Active This Week',
@@ -34,7 +36,7 @@ function StatsCards({ onNavigate }) {
             iconBg: 'bg-green-50',
             accent: 'text-green-600',
             hint: 'View active members',
-            onClick: () => onNavigate?.('Members', { statusFilter: 'Active' }),
+            onClick: () => navigate('/members?statusFilter=Active'),
         },
         {
             label: 'Absent 2+ Weeks',
@@ -42,7 +44,7 @@ function StatsCards({ onNavigate }) {
             iconBg: absentMembers.length > 0 ? 'bg-red-50' : 'bg-gray-50',
             accent: absentMembers.length > 0 ? 'text-red-500' : 'text-gray-600',
             hint: 'View absent members',
-            onClick: () => onNavigate?.('All Members', { attendanceFilter: 'absent2Weeks' }),
+            onClick: () => navigate('/all-members?attendanceFilter=absent2Weeks'),
         },
     ]
 
@@ -96,7 +98,7 @@ function StatsCards({ onNavigate }) {
                         )}
                     </div>
                     <button
-                        onClick={() => onNavigate?.('Messages')}
+                        onClick={() => navigate('/messages')}
                         className="mt-3 text-xs font-medium text-red-600 hover:text-red-800 hover:underline transition-colors"
                     >
                         View all in Messages →

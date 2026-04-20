@@ -23,7 +23,7 @@ const TEST_PRESETS = [
     { label: 'Follow-Up Member',  name: 'Emmanuel Grant',  role: ROLES.FOLLOWUP_MEMBER,    department: 'Follow Up' },
 ]
 
-function LoginPage({ onLogin }) {
+function LoginPage({ onLogin, onCognitoLogin }) {
     const [userName, setUserName] = useState('')
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
@@ -157,8 +157,18 @@ function LoginPage({ onLogin }) {
                         disabled={loading}
                         className="mt-6 w-full rounded-lg bg-blue-600 py-2.5 text-white font-medium hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                     >
-                        {loading ? 'Signing in…' : 'Sign In'}
+                        {loading ? 'Signing in...' : 'Sign In'}
                     </button>
+
+                    {onCognitoLogin && (
+                        <button
+                            type="button"
+                            onClick={onCognitoLogin}
+                            className="mt-3 w-full rounded-lg border border-gray-300 bg-white py-2.5 text-gray-700 font-medium hover:bg-gray-50 transition-colors"
+                        >
+                            Sign in with Cognito
+                        </button>
+                    )}
                 </form>
 
                 {/* Quick-login test presets */}

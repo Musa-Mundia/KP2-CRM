@@ -1,4 +1,6 @@
-function Sidebar({ activePage, onNavigate, onLogout, navItems = [], badgeCounts = {}, isOpen, onClose }) {
+import { NavLink } from 'react-router-dom'
+
+function Sidebar({ activePage, onLogout, navItems = [], badgeCounts = {}, isOpen, onClose }) {
     return (
         <>
             {/* Mobile backdrop */}
@@ -20,7 +22,7 @@ function Sidebar({ activePage, onNavigate, onLogout, navItems = [], badgeCounts 
                     <div>
                         <div className="flex items-center justify-between px-6 py-5 border-b border-blue-800">
                             <h1 className="text-2xl font-bold text-white">
-                                ChurchCRM <span className="text-xs text-blue-300">v0.5</span>
+                                ChurchCRM <span className="text-xs text-blue-300">v0.8</span>
                             </h1>
                             {/* Mobile close button */}
                             <button
@@ -35,14 +37,18 @@ function Sidebar({ activePage, onNavigate, onLogout, navItems = [], badgeCounts 
 
                         <nav className="mt-4 space-y-1 px-3">
                             {navItems.map((item) => (
-                                <button
+                                <NavLink
                                     key={item.label}
-                                    onClick={() => onNavigate(item.label)}
-                                    className={`w-full flex items-center text-left px-4 py-2 rounded-md transition-colors
-                                        ${activePage === item.label
-                                            ? 'bg-blue-600 text-white font-semibold'
-                                            : 'text-blue-200 hover:bg-blue-800'
-                                        }`}
+                                    to={item.path}
+                                    onClick={onClose}
+                                    end={item.path === '/'}
+                                    className={({ isActive }) =>
+                                        `w-full flex items-center text-left px-4 py-2 rounded-md transition-colors ${
+                                            isActive
+                                                ? 'bg-blue-600 text-white font-semibold'
+                                                : 'text-blue-200 hover:bg-blue-800'
+                                        }`
+                                    }
                                 >
                                     <span className="flex-1">{item.label}</span>
                                     {badgeCounts[item.label] > 0 && (
@@ -50,7 +56,7 @@ function Sidebar({ activePage, onNavigate, onLogout, navItems = [], badgeCounts 
                                             {badgeCounts[item.label]}
                                         </span>
                                     )}
-                                </button>
+                                </NavLink>
                             ))}
                         </nav>
                     </div>

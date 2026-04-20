@@ -1,6 +1,9 @@
 const express = require('express')
 const router = express.Router()
 const Message = require('../models/Message')
+const SoulUpdate = require('../models/SoulUpdate')
+const AuditLog = require('../models/AuditLog')
+const Member = require('../models/Member')
 
 // Roles that see all attendance alerts (not just their own department)
 const GLOBAL_ALERT_ROLES = ['nb_leader', 'followup_leader', 'org_head', 'admin_dept', 'system_admin']
@@ -51,27 +54,109 @@ router.get('/', async (req, res) => {
     }
 })
 
-// GET /api/messages/system-logs — all messages (for admin/org_head), anonymized by default
+// GET /api/messages/system-logs — unified logs: messages + soul updates + audit logs
 router.get('/system-logs', async (req, res) => {
     try {
-        const { reveal } = req.query
-        const messages = await Message.find().sort({ createdAt: -1 })
+        const { reveal, source } = req.query
 
-        if (reveal === 'true') {
-            return res.json(messages)
+        const results = []
+
+        // Fetch all three sources in parallel (unless filtered to one)
+        const shouldFetch = (s) => !source || source === 'all' || source === s
+
+        const [messages, soulUpdates, auditLogs] = await Promise.all([
+            shouldFetch('messages') ? Message.find().sort({ createdAt: -1 }).limit(500) : [],
+            shouldFetch('soul_updates') ? SoulUpdate.find().sort({ createdAt: -1 }).limit(500) : [],
+            shouldFetch('audit_logs') ? AuditLog.find().sort({ createdAt: -1 }).limit(500) : [],
+        ])
+
+        // Resolve soul names for SoulUpdates
+        const soulIds = [...new Set(soulUpdates.map(u => u.soulId?.toString()).filter(Boolean))]
+        const souls = soulIds.length > 0
+            ? await Member.find({ _id: { $in: soulIds } }).select('name departments memberType')
+            : []
+        const soulMap = {}
+        for (const s of souls) soulMap[s._id.toString()] = s
+
+        // Normalize Messages
+        for (const msg of messages) {
+            const obj = msg.toObject()
+            if (reveal !== 'true') {
+                obj.memberName = 'Anonymized'
+                obj.senderName = obj.senderName ? 'Anonymized' : null
+                obj.recipientName = obj.recipientName ? 'Anonymized' : null
+                obj.email = ''
+                obj.phone = ''
+            }
+            results.push({
+                _id: obj._id,
+                logSource: 'message',
+                type: obj.type,
+                message: obj.message,
+                memberName: obj.memberName,
+                senderName: obj.senderName,
+                recipientName: obj.recipientName,
+                department: obj.department,
+                status: obj.status,
+                email: obj.email,
+                phone: obj.phone,
+                resolvedBy: obj.resolvedBy,
+                resolvedAt: obj.resolvedAt,
+                createdAt: obj.createdAt,
+                updatedAt: obj.updatedAt,
+            })
         }
 
-        // Anonymize: redact names
-        const anonymized = messages.map(msg => {
-            const obj = msg.toObject()
-            obj.memberName = 'Anonymized'
-            obj.senderName = obj.senderName ? 'Anonymized' : null
-            obj.recipientName = obj.recipientName ? 'Anonymized' : null
-            obj.email = ''
-            obj.phone = ''
-            return obj
-        })
-        res.json(anonymized)
+        // Normalize SoulUpdates
+        for (const update of soulUpdates) {
+            const obj = update.toObject()
+            const soul = soulMap[obj.soulId?.toString()]
+            const soulName = reveal === 'true' ? (soul?.name || 'Unknown Soul') : 'Anonymized'
+            const mentorDisplay = reveal === 'true' ? (obj.mentorName || null) : (obj.mentorName ? 'Anonymized' : null)
+            results.push({
+                _id: obj._id,
+                logSource: 'soul_update',
+                type: obj.type,
+                message: obj.content,
+                memberName: soulName,
+                senderName: mentorDisplay,
+                recipientName: null,
+                department: soul?.departments?.[0] || null,
+                status: null,
+                oldValue: obj.oldValue,
+                newValue: obj.newValue,
+                createdAt: obj.createdAt,
+                updatedAt: obj.updatedAt,
+            })
+        }
+
+        // Normalize AuditLogs
+        for (const log of auditLogs) {
+            const obj = log.toObject()
+            const displayName = reveal === 'true' ? obj.targetName : 'Anonymized'
+            const performer = reveal === 'true' ? obj.performedBy : 'Anonymized'
+            results.push({
+                _id: obj._id,
+                logSource: 'audit',
+                type: `${obj.targetType}_${obj.action}`,
+                message: obj.summary,
+                memberName: displayName,
+                senderName: performer,
+                recipientName: null,
+                department: obj.department,
+                status: null,
+                changes: obj.changes,
+                action: obj.action,
+                targetType: obj.targetType,
+                createdAt: obj.createdAt,
+                updatedAt: obj.updatedAt,
+            })
+        }
+
+        // Sort all by createdAt descending
+        results.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+
+        res.json(results)
     } catch (error) {
         res.status(500).json({ message: error.message })
     }

@@ -14,6 +14,9 @@ const departmentRolesRoutes = require('./routes/departmentRoles')
 const soulsRoutes = require('./Routes/souls')
 const formIntegrationsRoutes = require('./Routes/formIntegrations')
 const webhooksRoutes = require('./Routes/webhooks')
+const concernsRoutes = require('./routes/concerns')
+const sessionsRoutes = require('./routes/sessions')
+const authRoutes = require('./routes/auth')
 
 // Import scheduler
 const scheduler = require('./jobs/scheduler')
@@ -21,7 +24,10 @@ const scheduler = require('./jobs/scheduler')
 const app = express()
 
 // Middleware
-app.use(cors())
+app.use(cors({
+    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    credentials: true,
+}))
 app.use(express.json())
 
 // Routes
@@ -33,6 +39,9 @@ app.use('/api/department-roles', departmentRolesRoutes)
 app.use('/api/souls', soulsRoutes)
 app.use('/api/form-integrations', formIntegrationsRoutes)
 app.use('/api/webhooks', webhooksRoutes)
+app.use('/api/concerns', concernsRoutes)
+app.use('/api/sessions', sessionsRoutes)
+app.use('/api/auth', authRoutes)
 
 // Health check
 app.get('/api/health', (req, res) => {

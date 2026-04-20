@@ -1,27 +1,33 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMembers } from '../../data/useMembers'
 import MemberForm from '../MemberForm/MemberForm'
+import MemberDetailPage from '../Views/MemberDetailPage'
 import searchIcon from '../../assets/search-loading-svgrepo-com.svg'
 
 const PAGE_SIZE = 30
 
-function AllMembersPage({ readOnly = false, navigationRequest = null }) {
+function AllMembersPage({ readOnly = false }) {
+    const [searchParams] = useSearchParams()
     const { members } = useMembers()
     const [search, setSearch] = useState('')
     const [page, setPage] = useState(1)
     const [showForm, setShowForm] = useState(false)
-    const [editingMember, setEditingMember] = useState(null)
-    const [statusFilter, setStatusFilter] = useState('all')
-    const [attendanceFilter, setAttendanceFilter] = useState('all')
+    const [selectedMember, setSelectedMember] = useState(null)
+    const [statusFilter, setStatusFilter] = useState(searchParams.get('statusFilter') ?? 'all')
+    const [attendanceFilter, setAttendanceFilter] = useState(searchParams.get('attendanceFilter') ?? 'all')
 
     useEffect(() => {
-        if (!navigationRequest) return
-
+        const sf = searchParams.get('statusFilter')
+        const af = searchParams.get('attendanceFilter')
         setSearch('')
         setPage(1)
-        setStatusFilter(navigationRequest.statusFilter ?? 'all')
-        setAttendanceFilter(navigationRequest.attendanceFilter ?? 'all')
-    }, [navigationRequest])
+        setSelectedMember(null)
+        if (sf) setStatusFilter(sf)
+        else setStatusFilter('all')
+        if (af) setAttendanceFilter(af)
+        else setAttendanceFilter('all')
+    }, [searchParams])
 
     const baseMembers = useMemo(
         () => readOnly ? members.filter(m => m.memberType === 'Congregation') : members,
@@ -65,16 +71,6 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
         setPage(1)
     }
 
-    function openEdit(member) {
-        setEditingMember(member)
-        setShowForm(true)
-    }
-
-    function closeForm() {
-        setShowForm(false)
-        setEditingMember(null)
-    }
-
     function clearFilters() {
         setStatusFilter('all')
         setAttendanceFilter('all')
@@ -84,6 +80,19 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
 
     const hasActiveFilters = statusFilter !== 'all' || attendanceFilter !== 'all'
 
+    // ── Detail view ──
+    if (selectedMember) {
+        return (
+            <MemberDetailPage
+                member={selectedMember}
+                onBack={() => setSelectedMember(null)}
+                onMemberUpdated={() => setSelectedMember(null)}
+                readOnly={readOnly}
+            />
+        )
+    }
+
+    // ── List view ──
     return (
         <div className="space-y-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -167,9 +176,8 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
                                 paged.map((m, idx) => (
                                     <tr
                                         key={m.id}
-                                        onClick={() => !readOnly && openEdit(m)}
-                                        className={`border-b border-gray-200 transition-colors
-                                            ${!readOnly ? 'cursor-pointer hover:bg-blue-50' : ''}
+                                        onClick={() => setSelectedMember(m)}
+                                        className={`border-b border-gray-200 transition-colors cursor-pointer hover:bg-blue-50
                                             ${idx % 2 === 1 ? 'bg-gray-50' : 'bg-white'}`}
                                     >
                                         <td className="px-4 md:px-6 py-3 font-medium text-gray-800">{m.name}</td>
@@ -252,7 +260,7 @@ function AllMembersPage({ readOnly = false, navigationRequest = null }) {
             </div>
 
             {!readOnly && showForm && (
-                <MemberForm onClose={closeForm} existingMember={editingMember} />
+                <MemberForm onClose={() => setShowForm(false)} existingMember={null} />
             )}
         </div>
     )

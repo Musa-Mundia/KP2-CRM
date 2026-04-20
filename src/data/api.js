@@ -49,6 +49,20 @@ export async function deleteMember(id) {
     await request(`/members/${id}`, { method: 'DELETE' })
 }
 
+// ── Member Notes ────────────────────────────────────────────────
+
+export async function fetchMemberNotes(memberId) {
+    const data = await request(`/members/${memberId}/notes`)
+    return Array.isArray(data) ? data : []
+}
+
+export async function addMemberNote(memberId, note) {
+    return await request(`/members/${memberId}/notes`, {
+        method: 'POST',
+        body: JSON.stringify(note),
+    })
+}
+
 // ── Attendance ───────────────────────────────────────────────────
 
 export async function fetchAttendance(params = {}) {
@@ -229,4 +243,60 @@ export async function createFormIntegration(integration) {
 
 export async function deleteFormIntegration(id) {
     await request(`/form-integrations/${id}`, { method: 'DELETE' })
+}
+
+// ── Concerns ────────────────────────────────────────────────────
+
+export async function fetchConcerns(params = {}) {
+    const qs = new URLSearchParams(params).toString()
+    const data = await request(`/concerns${qs ? `?${qs}` : ''}`)
+    return normalizeList(data)
+}
+
+export async function createConcern(concern) {
+    const data = await request('/concerns', { method: 'POST', body: JSON.stringify(concern) })
+    return normalizeId(data)
+}
+
+export async function updateConcern(id, updates) {
+    const data = await request(`/concerns/${id}`, { method: 'PUT', body: JSON.stringify(updates) })
+    return normalizeId(data)
+}
+
+export async function escalateConcern(id, escalation) {
+    const data = await request(`/concerns/${id}/escalate`, { method: 'PUT', body: JSON.stringify(escalation) })
+    return normalizeId(data)
+}
+
+export async function resolveConcern(id, resolution) {
+    const data = await request(`/concerns/${id}/resolve`, { method: 'PUT', body: JSON.stringify(resolution) })
+    return normalizeId(data)
+}
+
+export async function deleteConcern(id) {
+    await request(`/concerns/${id}`, { method: 'DELETE' })
+}
+
+// ── Auth ───────────────────────────────────────────────────────
+
+export function getLoginUrl() {
+    return `${BASE_URL}/auth/login`
+}
+
+export async function authMe() {
+    const url = `${BASE_URL}/auth/me`
+    const res = await fetch(url, { credentials: 'include' })
+    if (!res.ok) return null
+    const { user } = await res.json()
+    return user
+}
+
+export async function authLogout() {
+    const url = `${BASE_URL}/auth/logout`
+    const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+    })
+    if (!res.ok) throw new Error('Logout failed')
+    return res.json()
 }
