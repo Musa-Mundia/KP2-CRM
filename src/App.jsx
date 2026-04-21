@@ -7,10 +7,10 @@ import './App.css'
 import LoginPage from './Components/Login/Login'
 import Dashboard from './Components/MainPage/Dashboard'
 import { MembersProvider } from './data/MembersContext'
-import { routes } from './routes'
+import { routes, publicRoutes } from './routes'
 import { useUser } from './data/useUser'
 import { authMe, authLogout, getLoginUrl } from './data/api'
-
+import LandingPage from './LandingPage'
 
 // ── AWS Amplify (uncomment when ready) ──────────────────────────
 // import { Amplify } from 'aws-amplify'
@@ -98,7 +98,16 @@ function App() {
     if (!user) {
         return (
             <BrowserRouter>
-                <LoginPage onLogin={handleLogin} onCognitoLogin={handleCognitoLogin} />
+                <Routes>
+                    {publicRoutes.map(r => (
+                        <Route key={r.path} path={r.path} element={
+                            r.path === '/login'
+                                ? <LoginPage onLogin={handleLogin} onCognitoLogin={handleCognitoLogin} />
+                                : r.element
+                        } />
+                    ))}
+                    <Route path="*" element={<LandingPage />} />
+                </Routes>
             </BrowserRouter>
         )
     }

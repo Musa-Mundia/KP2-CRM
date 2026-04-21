@@ -3,6 +3,15 @@ import { useSearchParams } from 'react-router-dom'
 import { useMembers } from '../../data/useMembers'
 import MemberForm from '../MemberForm/MemberForm'
 import searchIcon from '../../assets/search-loading-svgrepo-com.svg'
+import { CONTACT_TYPES } from '../../data/constants'
+
+function primaryContact(m) {
+    if (m.phone) return m.phone
+    const first = m.contactInfo?.[0]
+    if (!first) return '—'
+    const label = CONTACT_TYPES.find(t => t.value === first.type)?.label || first.type
+    return `${label}: ${first.value}`
+}
 
 const PAGE_SIZE = 8
 
@@ -132,7 +141,7 @@ function MembersTable() {
                         <tr className="border-b border-gray-300 text-xs uppercase text-gray-400">
                             <th className="px-4 md:px-6 py-3 font-medium">Member Name</th>
                             <th className="px-4 md:px-6 py-3 font-medium">Type</th>
-                            <th className="px-4 md:px-6 py-3 font-medium">Phone Number</th>
+                            <th className="px-4 md:px-6 py-3 font-medium">Contact</th>
                             <th className="hidden md:table-cell px-6 py-3 font-medium">Email</th>
                             <th className="hidden md:table-cell px-6 py-3 font-medium">Departments</th>
                             <th className="px-4 md:px-6 py-3 font-medium">Status</th>
@@ -155,7 +164,7 @@ function MembersTable() {
                                 >
                                     <td className="px-4 md:px-6 py-3 font-medium text-gray-800">{m.name}</td>
                                     <td className="px-4 md:px-6 py-3 text-gray-600">{m.memberType}</td>
-                                    <td className="px-4 md:px-6 py-3 text-gray-600">{m.phone}</td>
+                                    <td className="px-4 md:px-6 py-3 text-gray-600">{primaryContact(m)}</td>
                                     <td className="hidden md:table-cell px-6 py-3 text-gray-600">{m.email || '—'}</td>
                                     <td className="hidden md:table-cell px-6 py-3">
                                         <div className="flex flex-wrap gap-1">

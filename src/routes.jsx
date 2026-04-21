@@ -10,6 +10,8 @@ import SystemLogsPage from './Components/Views/SystemLogsPage'
 import MyDepartmentPage from './Components/Views/MyDepartmentPage'
 import PersonalSoulTracker from './Components/Views/PersonalSoulTracker'
 import ConcernsPanel from './Components/Views/ConcernsPanel'
+import LandingPage from './LandingPage'
+import LoginPage from './Components/Login/Login'
 
 function DashboardPage() {
     return (
@@ -25,8 +27,13 @@ function DashboardPage() {
  * The `label` field is used for role-based filtering — only routes whose label
  * appears in the user's navItems will be mounted.
  */
+export const publicRoutes = [
+    { path: '/', element: <LandingPage /> },
+    { path: '/login', element: <LoginPage /> },
+]
+
 export const routes = [
-    { path: '/', label: 'Dashboard', element: <DashboardPage /> },
+    { path: '/dashboard', label: 'Dashboard', element: <DashboardPage /> },
     { path: '/departments', label: 'Departments', element: <DepartmentsPage /> },
     { path: '/members', label: 'Members', element: <MembersTable /> },
     { path: '/all-members', label: 'All Members', element: <AllMembersPage /> },

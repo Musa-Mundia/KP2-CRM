@@ -1,6 +1,7 @@
 const express = require('express')
 const router = express.Router()
 const Concern = require('../models/Concern')
+const { sendRoleNotification } = require('../services/notifications')
 
 // ── Escalation target mapping ──
 function getEscalationTarget(reporterRole, category) {
@@ -68,6 +69,18 @@ router.post('/', async (req, res) => {
         })
 
         const saved = await concern.save()
+
+        setImmediate(async () => {
+            try {
+                const snippet = description.slice(0, 80)
+                await sendRoleNotification(
+                    ['system_admin', 'org_head'],
+                    'KP2 CRM: New Concern Raised',
+                    `A new concern was raised by ${reportedBy}: "${snippet}". Log in to review.`
+                )
+            } catch (err) { console.error('[Concerns] New concern alert error:', err.message) }
+        })
+
         res.status(201).json(saved)
     } catch (error) {
         res.status(400).json({ message: error.message })
@@ -139,6 +152,18 @@ router.put('/:id/escalate', async (req, res) => {
             { new: true }
         )
         if (!concern) return res.status(404).json({ message: 'Concern not found' })
+
+        setImmediate(async () => {
+            try {
+                const snippet = concern.description?.slice(0, 60) || 'concern'
+                await sendRoleNotification(
+                    ['system_admin', 'org_head'],
+                    'KP2 CRM: Concern Escalated',
+                    `Concern "${snippet}" was escalated to ${escalatedTo} by ${escalatedBy}. Log in to review.`
+                )
+            } catch (err) { console.error('[Concerns] Escalate alert error:', err.message) }
+        })
+
         res.json(concern)
     } catch (error) {
         res.status(400).json({ message: error.message })
@@ -167,6 +192,18 @@ router.put('/:id/resolve', async (req, res) => {
             { new: true }
         )
         if (!concern) return res.status(404).json({ message: 'Concern not found' })
+
+        setImmediate(async () => {
+            try {
+                const snippet = concern.description?.slice(0, 60) || 'concern'
+                await sendRoleNotification(
+                    ['system_admin', 'org_head'],
+                    'KP2 CRM: Concern Resolved',
+                    `Concern "${snippet}" was resolved by ${resolvedBy}. Log in to review.`
+                )
+            } catch (err) { console.error('[Concerns] Resolve alert error:', err.message) }
+        })
+
         res.json(concern)
     } catch (error) {
         res.status(400).json({ message: error.message })

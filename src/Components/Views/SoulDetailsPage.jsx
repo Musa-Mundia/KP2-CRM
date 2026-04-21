@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
-import { fetchSoulDetails, updateSoulStatus, updateSoulJourney, transferSoul, toggleTransferHalt, fetchMembers } from '../../data/api'
-import { SOUL_STATUSES, SOUL_STATUS_STYLES, JOURNEY_STEPS, STEP_STATUS_STYLES } from '../../data/constants'
+import { fetchSoulDetails, updateSoulStatus, updateSoulJourney, transferSoul, toggleTransferHalt, fetchMembers, updateMember } from '../../data/api'
+import { SOUL_STATUSES, SOUL_STATUS_STYLES, JOURNEY_STEPS, STEP_STATUS_STYLES, CONTACT_TYPES } from '../../data/constants'
 import { useUser } from '../../data/useUser'
 import { getRecentWeeks, fmt } from '../../data/attendanceHelpers'
 import AddNoteModal from './AddNoteModal'
@@ -15,6 +15,8 @@ function SoulDetailsPage({ soulId, onClose, onSoulUpdated }) {
     const [actionLoading, setActionLoading] = useState(false)
     const [mentors, setMentors] = useState([])
     const [selectedMentorId, setSelectedMentorId] = useState('')
+    const [showAddContact, setShowAddContact] = useState(false)
+    const [newContact, setNewContact] = useState({ type: 'phone', value: '', label: '' })
 
     const weeks = useMemo(() => getRecentWeeks(6), [])
 
@@ -146,6 +148,35 @@ function SoulDetailsPage({ soulId, onClose, onSoulUpdated }) {
         }
     }
 
+    async function handleAddContact() {
+        if (!newContact.value.trim() || actionLoading) return
+        const updated = [...(details.soul.contactInfo || []), { type: newContact.type, value: newContact.value.trim(), label: newContact.label.trim() }]
+        try {
+            setActionLoading(true)
+            await updateMember(soulId, { contactInfo: updated })
+            setNewContact({ type: 'phone', value: '', label: '' })
+            setShowAddContact(false)
+            await loadDetails()
+        } catch (err) {
+            alert('Failed to add contact: ' + err.message)
+        } finally {
+            setActionLoading(false)
+        }
+    }
+
+    async function handleRemoveContact(index) {
+        const updated = (details.soul.contactInfo || []).filter((_, i) => i !== index)
+        try {
+            setActionLoading(true)
+            await updateMember(soulId, { contactInfo: updated })
+            await loadDetails()
+        } catch (err) {
+            alert('Failed to remove contact: ' + err.message)
+        } finally {
+            setActionLoading(false)
+        }
+    }
+
     if (loading) {
         return (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
@@ -186,7 +217,18 @@ function SoulDetailsPage({ soulId, onClose, onSoulUpdated }) {
                             <h2 className="text-xl font-semibold text-blue-900">{soul.name}</h2>
                             <div className="flex flex-wrap items-center gap-2 mt-1">
                                 <span className="text-sm text-gray-500">{soul.phone}</span>
-                                {soul.email && <span className="text-sm text-gray-400">• {soul.email}</span>}
+                                {(soul.contactInfo || []).filter(c => c.type !== 'phone').map((c, i) => {
+                                    const typeLabel = CONTACT_TYPES.find(t => t.value === c.type)?.label || c.type
+                                    return (
+                                        <span key={i} className="text-sm text-gray-400">
+                                            • {typeLabel}: {c.value}
+                                        </span>
+                                    )
+                                })}
+                                {/* Fallback for souls that only have the old email field */}
+                                {!soul.contactInfo?.length && soul.email && (
+                                    <span className="text-sm text-gray-400">• {soul.email}</span>
+                                )}
                             </div>
                             <div className="flex flex-wrap items-center gap-2 mt-2">
                                 <span className="inline-block rounded-full px-3 py-1 text-xs font-medium bg-purple-50 text-purple-600 border border-purple-200">
@@ -272,6 +314,109 @@ function SoulDetailsPage({ soulId, onClose, onSoulUpdated }) {
                             <p className="text-2xl font-bold text-purple-600">{updates.length}</p>
                             <p className="text-xs text-purple-500">Total Updates</p>
                         </div>
+                    </div>
+
+                    {/* Contact Information */}
+                    <div className="rounded-xl border border-gray-200 p-4">
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="text-sm font-semibold text-gray-700">Contact Information</h3>
+                            <button
+                                onClick={() => setShowAddContact(true)}
+                                className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 transition-colors"
+                            >
+                                + Add Contact
+                            </button>
+                        </div>
+
+                        {(soul.contactInfo || []).length === 0 && !soul.email ? (
+                            <p className="text-sm text-gray-400">No contact information added yet</p>
+                        ) : (
+                            <div className="space-y-2">
+                                {(soul.contactInfo || []).map((c, i) => {
+                                    const typeInfo = CONTACT_TYPES.find(t => t.value === c.type)
+                                    return (
+                                        <div key={i} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
+                                            <div className="flex items-center gap-2">
+                                                <span className="inline-block rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
+                                                    {typeInfo?.label || c.type}
+                                                </span>
+                                                <span className="text-sm text-gray-700">{c.value}</span>
+                                                {c.label && <span className="text-xs text-gray-400">({c.label})</span>}
+                                            </div>
+                                            <button
+                                                onClick={() => handleRemoveContact(i)}
+                                                disabled={actionLoading}
+                                                className="text-gray-400 hover:text-red-500 transition-colors disabled:opacity-50"
+                                            >
+                                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    )
+                                })}
+                                {/* Fallback: show old email field if no contactInfo entries */}
+                                {!soul.contactInfo?.length && soul.email && (
+                                    <div className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2">
+                                        <span className="inline-block rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">Email</span>
+                                        <span className="text-sm text-gray-700">{soul.email}</span>
+                                        <span className="text-xs text-gray-400">(legacy)</span>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {showAddContact && (
+                            <div className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-500 mb-1">Type</label>
+                                    <select
+                                        value={newContact.type}
+                                        onChange={e => setNewContact(prev => ({ ...prev, type: e.target.value }))}
+                                        className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                    >
+                                        {CONTACT_TYPES.map(t => (
+                                            <option key={t.value} value={t.value}>{t.label}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="flex-1 min-w-[140px]">
+                                    <label className="block text-xs font-medium text-gray-500 mb-1">Value</label>
+                                    <input
+                                        type="text"
+                                        value={newContact.value}
+                                        onChange={e => setNewContact(prev => ({ ...prev, value: e.target.value }))}
+                                        placeholder={newContact.type === 'phone' ? '+44 7911 123456' : newContact.type === 'instagram' ? '@handle' : 'Contact detail'}
+                                        className="w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                    />
+                                </div>
+                                <div className="min-w-[100px]">
+                                    <label className="block text-xs font-medium text-gray-500 mb-1">Label (optional)</label>
+                                    <input
+                                        type="text"
+                                        value={newContact.label}
+                                        onChange={e => setNewContact(prev => ({ ...prev, label: e.target.value }))}
+                                        placeholder="e.g. Personal"
+                                        className="w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                    />
+                                </div>
+                                <div className="flex gap-1">
+                                    <button
+                                        onClick={handleAddContact}
+                                        disabled={!newContact.value.trim() || actionLoading}
+                                        className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
+                                    >
+                                        Save
+                                    </button>
+                                    <button
+                                        onClick={() => { setShowAddContact(false); setNewContact({ type: 'phone', value: '', label: '' }) }}
+                                        className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 transition-colors"
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     {/* Attendance Chart */}

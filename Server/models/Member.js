@@ -13,8 +13,9 @@ const memberSchema = new mongoose.Schema({
     },
     phone: {
         type: String,
-        required: true,
+        required: false,
         trim: true,
+        default: '',
     },
     email: {
         type: String,
@@ -22,6 +23,11 @@ const memberSchema = new mongoose.Schema({
         lowercase: true,
         default: '',
     },
+    contactInfo: [{
+        type: { type: String, enum: ['phone', 'email', 'whatsapp', 'instagram', 'facebook', 'twitter', 'tiktok', 'telegram', 'linkedin', 'snapchat', 'other'], required: true },
+        value: { type: String, required: true, trim: true },
+        label: { type: String, default: '' },
+    }],
     departments: {
         type: [String],
         default: [],
@@ -83,6 +89,18 @@ const memberSchema = new mongoose.Schema({
         type: Date,
         default: null,
     },
+    // Platform role (set when this member is assigned a system role)
+    platformRole: {
+        type: String,
+        enum: ['system_admin', 'org_head', 'leader', 'nb_leader', 'followup_leader',
+               'nb_member', 'followup_member', 'admin_dept', null],
+        default: null,
+    },
+    // Notification delivery preferences (opt-in per channel)
+    notificationPrefs: {
+        sms:   { type: Boolean, default: true },
+        email: { type: Boolean, default: true },
+    },
     // Notes about this member (general observations, follow-up records, etc.)
     notes: [{
         content: { type: String, required: true },
@@ -100,5 +118,6 @@ memberSchema.index({ assignedMentor: 1 })
 memberSchema.index({ soulStatus: 1, lastStatusChange: 1 })
 memberSchema.index({ journeyStep: 1, journeyStepStatus: 1 })
 memberSchema.index({ mentorId: 1 })
+memberSchema.index({ platformRole: 1 })
 
 module.exports = mongoose.model('Member', memberSchema)

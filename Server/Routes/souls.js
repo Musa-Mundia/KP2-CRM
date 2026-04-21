@@ -3,6 +3,7 @@ const router = express.Router()
 const Member = require('../models/Member')
 const SoulUpdate = require('../models/SoulUpdate')
 const Attendance = require('../models/Attendance')
+const { sendSoulUpdateAlert } = require('../services/notifications')
 
 // GET /api/souls/journey-stats - Get counts per step/status for People Flow
 router.get('/journey-stats', async (req, res) => {
@@ -197,6 +198,16 @@ router.put('/:id/status', async (req, res) => {
         })
         await update.save()
 
+        setImmediate(async () => {
+            try {
+                await sendSoulUpdateAlert({
+                    soul, updateType: 'status_change',
+                    changedBy: mentorName || 'unknown',
+                    oldValue: oldStatus, newValue: soulStatus,
+                })
+            } catch (err) { console.error('[Souls] Status alert error:', err.message) }
+        })
+
         res.json(soul)
     } catch (error) {
         res.status(400).json({ message: error.message })
@@ -254,6 +265,16 @@ router.put('/:id/journey', async (req, res) => {
                 newValue: journeyStep,
             })
             await update.save()
+
+            setImmediate(async () => {
+                try {
+                    await sendSoulUpdateAlert({
+                        soul, updateType: 'step_change',
+                        changedBy: mentorName || 'unknown',
+                        oldValue: oldStep, newValue: journeyStep,
+                    })
+                } catch (err) { console.error('[Souls] Journey alert error:', err.message) }
+            })
         }
 
         res.json(soul)
@@ -300,6 +321,16 @@ router.post('/:id/transfer', async (req, res) => {
             newValue: targetDepartment,
         })
         await update.save()
+
+        setImmediate(async () => {
+            try {
+                await sendSoulUpdateAlert({
+                    soul, updateType: 'transfer',
+                    changedBy: mentorName || 'unknown',
+                    oldValue: fromDept, newValue: targetDepartment,
+                })
+            } catch (err) { console.error('[Souls] Transfer alert error:', err.message) }
+        })
 
         res.json(soul)
     } catch (error) {

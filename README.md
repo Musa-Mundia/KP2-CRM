@@ -73,3 +73,35 @@ PORT=3000
 | GET/POST | `/api/registers` | List or create attendance registers |
 | GET/POST | `/api/messages` | List or send messages |
 | GET | `/api/health` | Server health check |
+
+---
+
+## AWS SNS Notification Integration
+
+This project integrates AWS SNS for secure, scalable notifications:
+- **Channels:** SMS and Email via AWS SNS
+
+**Features:**
+- Admins receive updates on all soul/member changes.
+- Department leaders are notified of changes to their members.
+- New believers and follow-up leads receive session updates, reminders, and status changes.
+- Scheduled jobs send reminders every Monday and Friday at 9 a.m.
+
+**Configuration:**
+- Set your AWS credentials in `Server/config.env` or use IAM roles with Amplify:
+  ```
+  AWS_ACCESS_KEY_ID=your_access_key
+  AWS_SECRET_ACCESS_KEY=your_secret_key
+  AWS_REGION=your_region
+  SNS_ADMIN_TOPIC_ARN=your_admin_topic_arn
+  SNS_REMINDER_TOPIC_ARN=your_reminder_topic_arn
+  # Add department topic ARNs as needed
+  ```
+- See `Server/services/notifications.ts` for integration details.
+
+**Security:**
+- No Axios or Axios-adjacent packages are used for notifications.
+- All notifications are sent using the official AWS SDK.
+- IAM roles and environment variables are used for secure credential management.
+
+---

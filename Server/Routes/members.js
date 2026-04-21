@@ -2,8 +2,9 @@ const express = require('express')
 const router = express.Router()
 const Member = require('../models/Member')
 const AuditLog = require('../models/AuditLog')
+const { sendRoleNotification } = require('../services/notifications')
 
-// Fields to track for audit diffs
+// Scalar fields tracked for audit diffs
 const TRACKED_FIELDS = [
     'name', 'phone', 'email', 'memberType', 'status', 'departments',
     'category', 'assignedMentor', 'soulStatus', 'journeyStep', 'journeyStepStatus',
@@ -11,6 +12,7 @@ const TRACKED_FIELDS = [
 
 function diffChanges(before, after) {
     const changes = []
+
     for (const field of TRACKED_FIELDS) {
         const oldVal = before[field]
         const newVal = after[field]
@@ -20,6 +22,14 @@ function diffChanges(before, after) {
             changes.push({ field, oldValue: oldVal, newValue: newVal })
         }
     }
+
+    // contactInfo: compare as JSON since it's an array of objects
+    const oldContacts = JSON.stringify((before.contactInfo || []).map(c => ({ type: c.type, value: c.value, label: c.label })))
+    const newContacts = JSON.stringify((after.contactInfo  || []).map(c => ({ type: c.type, value: c.value, label: c.label })))
+    if (oldContacts !== newContacts) {
+        changes.push({ field: 'contactInfo', oldValue: before.contactInfo || [], newValue: after.contactInfo || [] })
+    }
+
     return changes
 }
 
@@ -141,6 +151,16 @@ router.put('/:id', async (req, res) => {
             }).catch(() => {})
         }
 
+        // Notify admins of member record change
+        setImmediate(async () => {
+            try {
+                const msg = `Member "${member.name}" was updated by a team member. Log in to review.`
+                await sendRoleNotification(['system_admin', 'org_head'], 'KP2 CRM: Member Record Updated', msg)
+            } catch (err) {
+                console.error('[Members] Admin alert error:', err.message)
+            }
+        })
+
         res.json(member)
     } catch (error) {
         res.status(400).json({ message: error.message })
@@ -167,9 +187,35 @@ router.delete('/:id', async (req, res) => {
             department: member.departments?.[0] || null,
         }).catch(() => {})
 
+        // Notify admins of member deletion
+        setImmediate(async () => {
+            try {
+                const msg = `Member "${member.name}" was deleted from the system. Log in to review.`
+                await sendRoleNotification(['system_admin', 'org_head'], 'KP2 CRM: Member Deleted', msg)
+            } catch (err) {
+                console.error('[Members] Admin delete alert error:', err.message)
+            }
+        })
+
         res.json({ message: 'Member deleted' })
     } catch (error) {
         res.status(500).json({ message: error.message })
+    }
+})
+
+// PUT /api/members/:id/notification-prefs - Update notification preferences
+router.put('/:id/notification-prefs', async (req, res) => {
+    try {
+        const { sms, email } = req.body
+        const member = await Member.findByIdAndUpdate(
+            req.params.id,
+            { notificationPrefs: { sms: sms !== false, email: email !== false } },
+            { new: true }
+        )
+        if (!member) return res.status(404).json({ message: 'Member not found' })
+        res.json({ notificationPrefs: member.notificationPrefs })
+    } catch (error) {
+        res.status(400).json({ message: error.message })
     }
 })
 

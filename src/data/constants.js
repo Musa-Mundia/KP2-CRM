@@ -340,3 +340,31 @@ export const NOTE_TYPES = [
     { value: 'action', label: 'Action' },
     { value: 'session', label: 'Session' },
 ]
+
+export const CONTACT_TYPES = [
+    { value: 'phone',     label: 'Phone' },
+    { value: 'email',     label: 'Email' },
+    { value: 'whatsapp',  label: 'WhatsApp' },
+    { value: 'instagram', label: 'Instagram' },
+    { value: 'facebook',  label: 'Facebook' },
+    { value: 'twitter',   label: 'Twitter / X' },
+    { value: 'tiktok',    label: 'TikTok' },
+    { value: 'telegram',  label: 'Telegram' },
+    { value: 'linkedin',  label: 'LinkedIn' },
+    { value: 'snapchat',  label: 'Snapchat' },
+    { value: 'other',     label: 'Other' },
+]
+
+export const CONTACT_PLACEHOLDERS = {
+    phone:     '+44 7911 123456',
+    email:     'name@example.com',
+    whatsapp:  '+44 7911 123456',
+    instagram: '@handle',
+    facebook:  'Profile name or URL',
+    twitter:   '@handle',
+    tiktok:    '@handle',
+    telegram:  '@username',
+    linkedin:  'Profile URL or name',
+    snapchat:  '@username',
+    other:     'Contact detail',
+}

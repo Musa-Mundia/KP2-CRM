@@ -168,8 +168,11 @@ function FormIntegrationsPage() {
                             <p className="text-xs font-medium text-gray-600 mb-1">Webhook URL</p>
                             <p className="text-xs text-gray-400">
                                 A unique webhook URL will be generated when you save. Send a POST request with
-                                <code className="bg-gray-200 px-1 rounded mx-0.5">{"{ name, phone, email }"}</code>
-                                JSON body to create an unassigned soul.
+                                <code className="bg-gray-200 px-1 rounded mx-0.5">{"{ name, phone }"}</code>
+                                JSON body to create an unassigned soul. Optional fields:
+                                <code className="bg-gray-200 px-1 rounded mx-0.5">email</code>,
+                                <code className="bg-gray-200 px-1 rounded mx-0.5">{"contactInfo: [{ type, value, label? }]"}</code>
+                                where type is phone, email, whatsapp, instagram, facebook, or other.
                             </p>
                         </div>
 

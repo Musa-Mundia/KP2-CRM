@@ -1,9 +1,19 @@
-import { useState, useMemo, useCallback, useEffect } from 'react'
+
+import { useState, useMemo, useCallback, useEffect, useContext } from 'react'
 import { MembersContext, seedMembers } from './constants'
 import { buildSeedRecords, getRecentWeeks, computeAbsentStreak } from './attendanceHelpers'
 import * as api from './api'
+import { MessageContext } from './MessageContext'
 
 export function MembersProvider({ children }) {
+    // Get resolvedMemberIds from MessageContext if available
+    let resolvedMemberIds = new Set()
+    try {
+        const msgCtx = useContext(MessageContext)
+        if (msgCtx && msgCtx.resolvedMemberIds) {
+            resolvedMemberIds = msgCtx.resolvedMemberIds
+        }
+    } catch {}
     const [members, setMembers] = useState([])
     const [attendanceRecords, setAttendanceRecords] = useState([])
     const [registers, setRegisters] = useState([])
@@ -142,6 +152,22 @@ export function MembersProvider({ children }) {
         setRegisters(prev => prev.filter(r => r.id !== registerId))
     }
 
+    const refreshMembers = useCallback(async () => {
+        try {
+            const [apiMembers, apiAttendance, apiRegisters] = await Promise.all([
+                api.fetchMembers(),
+                api.fetchAttendance(),
+                api.fetchRegisters(),
+            ])
+            setMembers(apiMembers.length > 0 ? apiMembers : seedMembers)
+            setAttendanceRecords(apiAttendance.length > 0 ? apiAttendance : buildSeedRecords(seedMembers))
+            setRegisters(apiRegisters)
+            setError(null)
+        } catch (err) {
+            console.warn('API refresh failed, keeping existing data:', err.message)
+        }
+    }, [])
+
     // ── Computed: absent members ─────────────────────────────────
     const weeks = useMemo(() => getRecentWeeks(6), [])
 
@@ -149,14 +175,15 @@ export function MembersProvider({ children }) {
         const twoWeeksAgo = new Date()
         twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14)
         return members.filter(m => {
+            if (resolvedMemberIds.has(m.id)) return false
             if (!m.lastAttendance) return true
             return new Date(m.lastAttendance) < twoWeeksAgo
         })
-    }, [members])
+    }, [members, resolvedMemberIds])
 
     const absentStreak = useMemo(
-        () => computeAbsentStreak(members, attendanceRecords, weeks),
-        [members, attendanceRecords, weeks]
+        () => computeAbsentStreak(members, attendanceRecords, weeks).filter(m => !resolvedMemberIds.has(m.id)),
+        [members, attendanceRecords, weeks, resolvedMemberIds]
     )
 
     const value = {
@@ -164,7 +191,7 @@ export function MembersProvider({ children }) {
         absentMembers, absentStreak,
         attendanceRecords, toggleAttendance, getAttendance,
         registers, createRegister, addToRegister, removeFromRegister, deleteRegister,
-        loading, error,
+        loading, error, refreshMembers,
     }
 
     return (
