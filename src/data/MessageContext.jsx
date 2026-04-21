@@ -1,4 +1,4 @@
-import { createContext, useState, useMemo, useEffect, useCallback } from 'react'
+import { createContext, useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useMembers } from './useMembers'
 import { useUser } from './useUser'
 import * as api from './api'
@@ -12,6 +12,13 @@ export function MessageProvider({ children }) {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
     const [apiFetched, setApiFetched] = useState(false)
+    // Tracks member IDs whose alerts have been resolved/archived (persists across message removal)
+    const [archivedAlertMemberIds, setArchivedAlertMemberIds] = useState(new Set())
+    // Refs keep the latest values available inside callbacks without stale closure issues
+    const archivedRef = useRef(archivedAlertMemberIds)
+    useEffect(() => { archivedRef.current = archivedAlertMemberIds }, [archivedAlertMemberIds])
+    const messagesRef = useRef(messages)
+    useEffect(() => { messagesRef.current = messages }, [messages])
 
     // ── Fetch messages from API on mount (filtered by user context) ──
     useEffect(() => {
@@ -25,7 +32,18 @@ export function MessageProvider({ children }) {
                     userDepartment: department || '',
                 })
                 if (cancelled) return
-                setMessages(apiMessages)
+                // Seed archived IDs from already-resolved alerts before filtering them out
+                const archived = new Set()
+                for (const m of apiMessages) {
+                    if (m.type === 'attendance_alert' && m.status === 'resolved' && m.memberId) {
+                        archived.add(m.memberId)
+                    }
+                }
+                setArchivedAlertMemberIds(archived)
+                const active = apiMessages.filter(
+                    m => !(m.type === 'attendance_alert' && m.status === 'resolved')
+                )
+                setMessages(active)
                 setError(null)
             } catch (err) {
                 if (cancelled) return
@@ -52,16 +70,22 @@ export function MessageProvider({ children }) {
 
         if (flaggedIds.size === 0) return
 
+        // Snapshot archived IDs from ref so the setMessages callback can read them
+        const currentArchived = archivedRef.current
+
         setMessages(prev => {
-            const existingPendingIds = new Set(
+            const existingAlertMemberIds = new Set(
                 prev
-                    .filter(msg => msg.type === 'attendance_alert' && msg.status === 'pending')
+                    .filter(msg => msg.type === 'attendance_alert')
                     .map(msg => msg.memberId)
             )
 
             const newMessages = []
             for (const memberId of flaggedIds) {
-                if (existingPendingIds.has(memberId)) continue
+                // Skip if already has any alert in state (pending or optimistically resolved)
+                if (existingAlertMemberIds.has(memberId)) continue
+                // Skip if this member's alert was resolved/archived this session or on previous load
+                if (currentArchived.has(memberId)) continue
 
                 const member = members.find(m => m.id === memberId)
                 if (!member) continue
@@ -99,16 +123,69 @@ export function MessageProvider({ children }) {
         })
     }, [absentMembers, absentStreak, members, apiFetched])
 
+    // Resolve an attendance alert by member ID — handles the race where the message may not have an id yet
+    const resolveAlertForMember = useCallback(async (memberId, userName) => {
+        // Read synchronously from ref to avoid stale closures
+        const alert = messagesRef.current.find(m => m.memberId === memberId && m.type === 'attendance_alert')
+
+        if (!alert) {
+            // Already gone — archive so re-generation stays blocked
+            setArchivedAlertMemberIds(a => new Set([...a, memberId]))
+            return
+        }
+
+        if (!alert.id) {
+            // Created but not yet saved to DB — archive locally, remove from state
+            setArchivedAlertMemberIds(a => new Set([...a, memberId]))
+            setMessages(prev => prev.filter(m => !(m.memberId === memberId && m.type === 'attendance_alert')))
+            return
+        }
+
+        const alertId = alert.id
+
+        // Optimistic: mark resolved immediately
+        setMessages(prev => prev.map(m =>
+            m.id === alertId
+                ? { ...m, status: 'resolved', resolvedAt: new Date().toISOString(), resolvedBy: userName }
+                : m
+        ))
+
+        try {
+            const saved = await api.resolveMessage(alertId, userName)
+            if (saved?.memberId) {
+                setArchivedAlertMemberIds(a => new Set([...a, saved.memberId]))
+            }
+            setMessages(prev => prev.filter(m => m.id !== alertId))
+        } catch {
+            // Rollback optimistic update
+            setMessages(prev => prev.map(m =>
+                m.id === alertId ? { ...m, status: 'pending', resolvedAt: null, resolvedBy: null } : m
+            ))
+        }
+    }, [])
+
     const resolveMessage = useCallback(async (messageId, userName) => {
+        // Optimistic: mark resolved while waiting for API
         setMessages(prev => prev.map(msg =>
             msg.id === messageId
                 ? { ...msg, status: 'resolved', resolvedAt: new Date().toISOString(), resolvedBy: userName }
                 : msg
         ))
         try {
-            await api.resolveMessage(messageId, userName)
+            const saved = await api.resolveMessage(messageId, userName)
+            // Track the archived member ID so the dashboard banner stays clear
+            if (saved?.memberId) {
+                setArchivedAlertMemberIds(prev => new Set([...prev, saved.memberId]))
+            }
+            // Remove from active messages — now lives only in system logs
+            setMessages(prev => prev.filter(msg => msg.id !== messageId))
         } catch (err) {
             console.error('Failed to resolve message:', err)
+            setMessages(prev => prev.map(msg =>
+                msg.id === messageId
+                    ? { ...msg, status: 'pending', resolvedAt: null, resolvedBy: null }
+                    : msg
+            ))
         }
     }, [])
 
@@ -223,18 +300,19 @@ export function MessageProvider({ children }) {
     )
 
     const resolvedMemberIds = useMemo(() => {
-        const ids = new Set()
+        const ids = new Set(archivedAlertMemberIds)
         for (const msg of messages) {
-            if (msg.type === 'attendance_alert' && msg.status === 'resolved') {
+            if (msg.type === 'attendance_alert' && msg.status === 'resolved' && msg.memberId) {
                 ids.add(msg.memberId)
             }
         }
         return ids
-    }, [messages])
+    }, [messages, archivedAlertMemberIds])
 
     const value = {
         messages,
         resolveMessage,
+        resolveAlertForMember,
         deleteMessages: deleteMessagesAction,
         addManualMessage,
         addGeneralMessage,

@@ -22,7 +22,7 @@ function Sidebar({ activePage, onLogout, navItems = [], badgeCounts = {}, isOpen
                     <div>
                         <div className="flex items-center justify-between px-6 py-5 border-b border-blue-800">
                             <h1 className="text-2xl font-bold text-white">
-                                ChurchCRM <span className="text-xs text-blue-300">v0.8</span>
+                                KP2CRM <span className="text-xs text-blue-300">v0.9</span>
                             </h1>
                             {/* Mobile close button */}
                             <button

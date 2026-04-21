@@ -9,17 +9,12 @@ const statCardHintClass = 'text-xs text-blue-500 opacity-0 transition-opacity mt
 function StatsCards() {
     const navigate = useNavigate()
     const { members, absentMembers } = useMembers()
-    const { messages, resolveMessage, resolvedMemberIds } = useMessages()
+    const { resolveAlertForMember, resolvedMemberIds } = useMessages()
     const { user } = useUser()
 
     const totalMembers = members.length
     const activeThisWeek = members.filter(m => m.status === 'Active').length
     const unresolvedAbsent = absentMembers.filter(m => !resolvedMemberIds.has(m.id))
-
-    function handleResolve(memberId) {
-        const msg = messages.find(m => m.memberId === memberId && m.status === 'pending' && m.type === 'attendance_alert')
-        if (msg) resolveMessage(msg.id, user?.name ?? 'Admin')
-    }
 
     const stats = [
         {
@@ -83,7 +78,7 @@ function StatsCards() {
                                     (last: {m.lastAttendance || 'unknown'})
                                 </span>
                                 <button
-                                    onClick={() => handleResolve(m.id)}
+                                    onClick={() => resolveAlertForMember(m.id, user?.name ?? 'Admin')}
                                     className="ml-1 rounded-full bg-green-100 hover:bg-green-200 text-green-700 px-1.5 py-0.5 text-[10px] font-bold transition-colors"
                                     title="Mark as resolved"
                                 >

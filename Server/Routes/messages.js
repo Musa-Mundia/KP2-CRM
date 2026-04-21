@@ -4,7 +4,7 @@ const Message = require('../models/Message')
 const SoulUpdate = require('../models/SoulUpdate')
 const AuditLog = require('../models/AuditLog')
 const Member = require('../models/Member')
-const { sendAttendanceAlert, sendManualMessageNotification, sendConcernNotification } = require('../services/notifications')
+const { sendManualMessageNotification, sendConcernNotification, sendNewAlertNotification, sendAlertResolutionNotification } = require('../services/notifications')
 
 // Roles that see all attendance alerts (not just their own department)
 const GLOBAL_ALERT_ROLES = ['nb_leader', 'followup_leader', 'org_head', 'admin_dept', 'system_admin']
@@ -185,15 +185,13 @@ router.post('/', async (req, res) => {
         // Fire-and-forget AWS notifications — must not block the HTTP response
         setImmediate(async () => {
             try {
-                const member = {
-                    name:  savedMessage.memberName,
-                    phone: savedMessage.phone  || '',
-                    email: savedMessage.email  || '',
-                }
                 if (savedMessage.type === 'attendance_alert') {
-                    await sendAttendanceAlert(member, savedMessage.message)
+                    await sendNewAlertNotification(savedMessage)
                 } else if (savedMessage.type === 'manual') {
-                    await sendManualMessageNotification(member, savedMessage.message)
+                    await sendManualMessageNotification(
+                        { name: savedMessage.memberName, phone: savedMessage.phone || '', email: savedMessage.email || '' },
+                        savedMessage.message
+                    )
                 } else if (savedMessage.type === 'concern_notification') {
                     await sendConcernNotification({
                         email:         savedMessage.email || '',
@@ -231,6 +229,10 @@ router.put('/:id/resolve', async (req, res) => {
             return res.status(404).json({ message: 'Message not found' })
         }
         res.json(message)
+
+        if (message.type === 'attendance_alert') {
+            setImmediate(() => sendAlertResolutionNotification(message, resolvedBy || 'Unknown'))
+        }
     } catch (error) {
         res.status(400).json({ message: error.message })
     }

@@ -15,10 +15,11 @@ function Dashboard({ onLogout }) {
     const { user, navItems, roleLabel, role } = useUser()
     const { unresolvedCount } = useMessages()
     const { openConcernCount } = useConcerns()
-    const { loading, error } = useMembers()
+    const { loading, error, refreshMembers } = useMembers()
     const location = useLocation()
 
     const [sidebarOpen, setSidebarOpen] = useState(false)
+    const [errorDismissed, setErrorDismissed] = useState(false)
 
     const badgeCounts = {
         ...(unresolvedCount > 0 ? { Messages: unresolvedCount } : {}),
@@ -50,11 +51,26 @@ function Dashboard({ onLogout }) {
                     </div>
                 )}
 
-                {error && !loading && (
-                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-6 py-3">
+                {error && !loading && !errorDismissed && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-6 py-3 flex items-center justify-between gap-4">
                         <p className="text-sm text-amber-700">
                             Could not connect to server — using local data. <span className="text-xs text-amber-500">({error})</span>
                         </p>
+                        <div className="flex items-center gap-2 shrink-0">
+                            <button
+                                onClick={refreshMembers}
+                                className="text-xs text-amber-600 hover:text-amber-800 font-medium border border-amber-300 rounded px-2 py-1 hover:bg-amber-100 transition-colors"
+                            >
+                                Retry
+                            </button>
+                            <button
+                                onClick={() => setErrorDismissed(true)}
+                                className="text-amber-500 hover:text-amber-700 text-lg leading-none"
+                                aria-label="Dismiss"
+                            >
+                                ×
+                            </button>
+                        </div>
                     </div>
                 )}
 

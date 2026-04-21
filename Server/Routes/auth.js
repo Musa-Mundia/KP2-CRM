@@ -201,6 +201,39 @@ router.post('/logout', async (req, res) => {
     }
 })
 
+// ── POST /api/auth/dev-login — Create session for test accounts ─
+router.post('/dev-login', async (req, res) => {
+    try {
+        const { name, role, department } = req.body
+        if (!name || !role) {
+            return res.status(400).json({ message: 'name and role are required' })
+        }
+
+        const user = { name, role, department: department || null }
+        const sessionId = crypto.randomUUID()
+        const expiresAt = new Date(Date.now() + SESSION_MAX_AGE * 1000)
+
+        await Session.create({
+            sessionId,
+            data: JSON.stringify({ user }),
+            expiresAt,
+        })
+
+        setCookie(res, '__session', sessionId, {
+            httpOnly: true,
+            secure: IS_PRODUCTION,
+            sameSite: 'Lax',
+            maxAge: SESSION_MAX_AGE,
+            path: '/',
+        })
+
+        res.json({ user })
+    } catch (error) {
+        console.error('Dev login error:', error)
+        res.status(500).json({ message: error.message })
+    }
+})
+
 // ── GET /api/auth/me — Return current user from session ───────
 router.get('/me', async (req, res) => {
     try {

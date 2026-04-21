@@ -2,85 +2,165 @@ KP2 CRM — Project File Structure
 ==================================
 
 CRM/
-├── index.html                        # Vite HTML entry point
-├── vite.config.js                    # Vite configuration (React plugin, Tailwind)
-├── eslint.config.js                  # ESLint flat config
-├── package.json                      # Frontend dependencies
-├── README.md                         # Project documentation
-├── schema.txt                        # This file
+├── index.html                             # Vite HTML entry point
+├── vite.config.js                         # Vite config (React plugin, Tailwind, dev proxy)
+├── eslint.config.js                       # ESLint flat config
+├── tsconfig.json                          # TypeScript config (type-checking only)
+├── package.json                           # Frontend dependencies
+├── package-lock.json
+├── README.md                              # Project documentation
+├── schema.txt                             # This file
 │
-├── public/                           # Static assets served at root
+├── public/                                # Static assets served at root
 │
-├── Server/                           # Express/Node.js backend
-│   ├── index.js                      # App entry: middleware, routes, server startup
-│   ├── db.js                         # MongoDB connection via Mongoose
-│   ├── config.env                    # Environment variables (MONGO_URI, PORT) [not committed]
-│   ├── package.json                  # Backend dependencies
+├── Server/                                # Express / Node.js backend
+│   ├── index.js                           # App entry: CORS, middleware, route mounts, server start
+│   ├── db.js                              # MongoDB connection via Mongoose (Atlas)
+│   ├── seed.js                            # Seed script: 248 members + 16 dept roles + 3968 attendance records
+│   ├── config.env                         # Environment variables (not committed)
+│   ├── package.json                       # Backend dependencies (express, mongoose, node-cron, jsonwebtoken)
+│   ├── package-lock.json
 │   │
-│   ├── models/                       # Mongoose data models
-│   │   ├── Member.js                 # Member schema (name, phone, email, departments, category, mentor, etc.)
-│   │   ├── Attendance.js             # Attendance record schema
-│   │   ├── Register.js               # Attendance register (service/event) schema
-│   │   └── Message.js                # Internal message schema
+│   ├── models/                            # Mongoose data models
+│   │   ├── Member.js                      # Member: name, type, phone, email, departments, category,
+│   │   │                                  #   status, lastAttendance, assignedMentor, soulStatus,
+│   │   │                                  #   journeyStep, journeyStepStatus, platformRole,
+│   │   │                                  #   notificationPrefs, notes[], mentorId, audit fields
+│   │   ├── Attendance.js                  # Attendance: memberId (ref), weekOf (YYYY-MM-DD Monday),
+│   │   │                                  #   day (Wednesday|Sunday), present — unique index on (memberId,weekOf,day)
+│   │   ├── Register.js                    # Register: name, serviceDay, date, memberIds[] (ref)
+│   │   ├── Message.js                     # Message: type, content, senderName, senderDepartment,
+│   │   │                                  #   recipientRole, memberName, memberId, resolved, resolvedBy
+│   │   ├── Session.js                     # Session: sessionId (UUID), data (JSON string), expiresAt (TTL index)
+│   │   ├── AuditLog.js                    # AuditLog: performedBy, performedByRole, targetType,
+│   │   │                                  #   targetId (ref Member), action, summary, changes[]
+│   │   ├── Concern.js                     # Concern: memberId, reportedBy, category, severity,
+│   │   │                                  #   description, status, isConfidential, notes[], escalation fields
+│   │   ├── DepartmentRole.js              # DepartmentRole: department, lead (ref Member), sublead (ref Member)
+│   │   ├── SoulUpdate.js                  # SoulUpdate: soulId (ref), mentorId (ref), content, type,
+│   │   │                                  #   isPrivate, isScheduled, scheduledFor, oldValue, newValue
+│   │   ├── JourneyStep.js                 # JourneyStep: step name, description, order
+│   │   └── FormIntegration.js             # FormIntegration: name, source, fieldMappings, webhookUrl, active
 │   │
-│   └── Routes/                       # Express route handlers
-│       ├── members.js                # GET/POST/PUT/DELETE /api/members
-│       ├── attendance.js             # GET/POST /api/attendance
-│       ├── registers.js              # GET/POST /api/registers
-│       └── messages.js               # GET/POST /api/messages
+│   ├── Routes/                            # Express route handlers
+│   │   ├── members.js                     # CRUD /api/members + notes + notification prefs
+│   │   │                                  #   Diff-based audit logging on PUT; sends role notifications
+│   │   ├── attendance.js                  # GET/POST/PUT/DELETE /api/attendance + toggle + member history
+│   │   ├── registers.js                   # CRUD /api/registers + member add/remove per register
+│   │   ├── messages.js                    # CRUD /api/messages
+│   │   ├── souls.js                       # CRUD /api/souls + soul updates history
+│   │   ├── concerns.js                    # CRUD /api/concerns (role-scoped)
+│   │   ├── departmentRoles.js             # GET/PUT /api/department-roles
+│   │   ├── auth.js                        # GET /api/auth/login (Cognito PKCE initiation)
+│   │   │                                  # GET /api/auth/callback (token exchange + session create)
+│   │   │                                  # POST /api/auth/dev-login (test-account session + cookie)
+│   │   │                                  # GET /api/auth/me (session lookup)
+│   │   │                                  # POST /api/auth/logout (session delete + cookie clear)
+│   │   ├── sessions.js                    # Internal session management endpoints
+│   │   ├── formIntegrations.js            # CRUD /api/form-integrations
+│   │   └── webhooks.js                    # POST /api/webhooks/form (incoming form submissions)
+│   │
+│   ├── services/
+│   │   └── notifications.js               # Notification service — sendSMS, sendEmail, sendNotification,
+│   │                                      #   and all domain helpers (sendAttendanceAlert, sendWelcomeSMS,
+│   │                                      #   sendRoleNotification, sendSoulUpdateAlert, etc.)
+│   │                                      #   TRANSPORT STUBBED: no real AWS SNS/SES calls are made.
+│   │                                      #   All functions log to console and return { suppressed: true }.
+│   │
+│   └── jobs/                              # node-cron scheduled background jobs
+│       ├── scheduler.js                   # Registers all cron jobs on server startup
+│       ├── updateReminders.js             # Mon+Fri 09:00 — remind mentors to log a soul update
+│       ├── inactivityCheck.js             # Mon 08:00 — alert leaders when souls absent 3+ weeks
+│       ├── soulPriorityCheck.js           # Daily 08:30 — flag souls that are absent + unresponsive
+│       └── autoTransfer.js                # Mon 07:00 — auto-transfer unreceptive souls NB ↔ FU after 3 weeks
 │
-└── src/                              # React frontend source
-    ├── main.jsx                      # React root render / Vite entry
-    ├── App.jsx                       # Root component: auth state, provider wrappers
-    ├── App.css                       # Global app styles
-    ├── index.css                     # Base/reset styles
+└── src/                                   # React frontend source
+    ├── main.jsx                           # React root render / Vite entry
+    ├── App.jsx                            # Root: auth state, session restore via authMe(),
+    │                                      #   SKIP_AUTH dev flag, provider composition
+    ├── App.css                            # Global app styles
+    ├── index.css                          # Base / reset styles
+    ├── routes.jsx                         # Centralised route config (path, element, label per route)
+    ├── LandingPage.jsx                    # Public landing page (unauthenticated root)
     │
-    ├── assets/                       # Images, icons, and other static assets
+    ├── assets/
+    │   └── search-loading-svgrepo-com.svg
     │
-    ├── data/                         # State, context, hooks, and shared utilities
-    │   ├── MembersContext.jsx        # React context + provider for member data
-    │   ├── MessageContext.jsx        # React context + provider for messages
-    │   ├── UserContext.jsx           # React context + provider for current user/role
-    │   ├── useMembers.js             # Hook: CRUD operations and member state
-    │   ├── useMessages.js            # Hook: message fetching and unresolved count
-    │   ├── useUser.js                # Hook: role-based nav items and role label
-    │   ├── messagingService.js       # API calls for the messaging system
-    │   ├── attendanceHelpers.js      # Utilities for processing attendance data
-    │   ├── dateUtils.js              # Date formatting and comparison helpers
-    │   ├── constants.js              # App-wide constants (departments, categories, etc.)
-    │   └── roles.js                  # Role definitions and permission mappings
+    ├── data/                              # State, context, hooks, API layer, and utilities
+    │   ├── api.js                         # All fetch wrappers for every server endpoint.
+    │   │                                  #   Normalises _id → id on all responses.
+    │   │                                  #   Exports: fetchMembers, fetchAttendance, fetchRegisters,
+    │   │                                  #     fetchMessages, fetchSouls, fetchConcerns,
+    │   │                                  #     fetchDepartmentRoles, authMe, devLogin, authLogout, …
+    │   ├── MembersContext.jsx             # Provider: members, attendanceRecords, registers.
+    │   │                                  #   API-backed with seed-data fallback (5s retry on failure).
+    │   ├── MessageContext.jsx             # Provider: messages, auto-generated attendance alerts,
+    │   │                                  #   direct messages, resolvedMemberIds.
+    │   ├── UserContext.jsx                # Provider: current user object, navItems (ROLE_NAV_ITEMS),
+    │   │                                  #   permissions (ROLE_PERMISSIONS).
+    │   ├── ConcernContext.jsx             # Provider: concerns list, raise/update/resolve helpers.
+    │   ├── useMembers.js                  # Hook: access MembersContext
+    │   ├── useMessages.js                 # Hook: access MessageContext
+    │   ├── useUser.js                     # Hook: access UserContext
+    │   ├── useConcerns.js                 # Hook: access ConcernContext
+    │   ├── useDepartmentRoles.js          # Hook: fetch and cache department role assignments
+    │   ├── messagingService.js            # Frontend SMS/email stubs (console.log only, no real sends)
+    │   ├── attendanceHelpers.js           # buildSeedRecords, getRecentWeeks, computeAbsentStreak,
+    │   │                                  #   getWeekStart, fmt — used by MembersContext and AttendancePage
+    │   ├── concernHelpers.js              # Concern categorisation and severity utilities
+    │   ├── dateUtils.js                   # timeAgo, formatDateTime
+    │   ├── roles.js                       # ROLES enum, ROLE_LABELS, ROLE_NAV_ITEMS, ROLE_PERMISSIONS,
+    │   │                                  #   ROLES_REQUIRING_DEPARTMENT, SOUL_ROLES (8-role system)
+    │   └── constants.js                   # MEMBER_CATEGORIES, CATEGORY_STYLES, DEPARTMENTS,
+    │                                      #   DEPARTMENT_ROLES, SERVICE_DAYS, seedMembers (fallback data)
     │
-    └── Components/                   # Feature-based UI components
+    └── Components/                        # Feature-based UI components
         │
         ├── Login/
-        │   └── Login.jsx             # Login form with name/role selection
+        │   └── Login.jsx                  # Login form + Quick Login test presets.
+        │                                  #   quickLogin() calls POST /api/auth/dev-login to create a
+        │                                  #   real MongoDB session before setting local user state.
         │
-        ├── MainPage/                 # Core shell and dashboard
-        │   ├── Dashboard.jsx         # Main layout: sidebar + topbar + active page routing
-        │   ├── Sidebar.jsx           # Navigation sidebar with role-filtered nav items
-        │   ├── TopBar.jsx            # Top header bar (user info, logout)
-        │   ├── StatsCards.jsx        # Summary stat cards (members, attendance, etc.)
-        │   ├── MembersTable.jsx      # Compact member table for dashboard view
-        │   └── AllMembersPage.jsx    # Full member list with search/filter/edit
+        ├── MainPage/                      # Core shell
+        │   ├── Dashboard.jsx              # Root layout: sidebar + topbar + <Outlet /> for nested routes.
+        │   │                              #   Filters routes by role via ROLE_NAV_ITEMS.
+        │   ├── Sidebar.jsx                # NavLink-based sidebar; receives navItems + badgeCounts props
+        │   ├── TopBar.jsx                 # Top header: user name, role label, logout, notification prefs
+        │   ├── StatsCards.jsx             # Summary cards (total members, active, avg attendance, etc.)
+        │   ├── MembersTable.jsx           # Compact member table for dashboard overview
+        │   ├── AllMembersPage.jsx         # Full member list: search, filter by category/status/dept,
+        │   │                              #   add/edit/delete, member detail navigation
+        │   └── NotificationPrefsModal.jsx # Modal for toggling SMS/email notification preferences
         │
         ├── MemberForm/
-        │   └── MemberForm.jsx        # Add / edit member form (modal or page)
+        │   └── MemberForm.jsx             # Add / edit member form (shared for create and update)
         │
-        ├── Attendance/               # Attendance tracking feature
-        │   ├── AttendancePage.jsx    # Attendance section root / page switcher
-        │   ├── AttendanceForm.jsx    # Form to record attendance for a service
-        │   ├── AttendanceOverview.jsx# Overview of recent attendance sessions
-        │   ├── AttendanceTable.jsx   # Table of individual attendance records
-        │   ├── AttendanceChart.jsx   # Recharts chart for attendance trends
-        │   ├── AttendanceStats.jsx   # Aggregated attendance statistics
-        │   ├── MemberAttendanceModal.jsx  # Modal: attendance history for one member
-        │   ├── RegisterView.jsx      # View a single attendance register
-        │   └── PrintRegister.jsx     # Print-optimised register layout
+        ├── Attendance/
+        │   ├── AttendancePage.jsx         # Attendance section root; tab switcher (Log / Overview / Registers)
+        │   ├── AttendanceStats.jsx        # Stat cards: Present, Absent, Rate %, Absent-Streak count
+        │   ├── AttendanceTable.jsx        # Per-member present/absent toggle table; grouped by category;
+        │   │                              #   filters: all / present / absent / absentStreak
+        │   ├── AttendanceOverview.jsx     # 6-week heat-map of attendance across all members
+        │   ├── AttendanceChart.jsx        # Recharts bar/line chart of weekly attendance trends
+        │   ├── AttendanceForm.jsx         # Form to record attendance for a specific service
+        │   ├── MemberAttendanceModal.jsx  # Modal: full attendance history for a single member
+        │   ├── RegisterView.jsx           # View a single sign-in register (list of present members)
+        │   └── PrintRegister.jsx          # Print-optimised register layout
         │
         ├── Departments/
-        │   └── DepartmentsPage.jsx   # Departments list and member assignments
+        │   └── DepartmentsPage.jsx        # Departments list: members per dept, lead/sublead display
         │
-        └── Views/                    # Standalone section pages
-            ├── NewBelieversView.jsx  # New believers tracking and follow-up
-            ├── MessagesPage.jsx      # Internal messaging inbox/compose
-            └── FormIntegrationsPage.jsx  # External form submission integrations
+        └── Views/                         # Full-page section views
+            ├── NewBelieversView.jsx       # NB & FU soul pipeline: soul list, journey steps, mentor
+            │                              #   assignment, status tracking, soul update log
+            ├── SoulDetailsPage.jsx        # Detail page for a single soul: full journey + update history
+            ├── MyDepartmentPage.jsx       # Leader view of their own department members + attendance
+            ├── PersonalSoulTracker.jsx    # localStorage-backed personal evangelism tracker (leader role)
+            ├── MessagesPage.jsx           # Internal messaging: inbox, alerts, direct messages, compose
+            ├── ConcernsPanel.jsx          # Panel listing all concerns the current user can view
+            ├── ConcernForm.jsx            # Form to raise a new concern
+            ├── ConcernFab.jsx             # Floating action button to open ConcernForm from any page
+            ├── AddNoteModal.jsx           # Modal to add a note to a member or soul record
+            ├── MemberDetailPage.jsx       # Full member profile page (notes, attendance history, soul link)
+            ├── FormIntegrationsPage.jsx   # UI for managing form integration configs and viewing submissions
+            └── SystemLogsPage.jsx         # Audit log viewer (system_admin and org_head only)

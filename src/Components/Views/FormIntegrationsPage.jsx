@@ -98,8 +98,6 @@ function FormIntegrationsPage() {
             <div className="rounded-xl bg-blue-50 border border-blue-200 px-6 py-4">
                 <h4 className="text-sm font-semibold text-blue-800 mb-1">How it works</h4>
                 <ol className="text-xs text-blue-700 space-y-1 list-decimal list-inside">
-                    <li>Add a form integration below (e.g. for a new believer sign-up form).</li>
-                    <li>Choose which department new submissions should flow into (New Believers or Follow Up).</li>
                     <li>Copy the generated <strong>Webhook URL</strong> and paste it into your form provider's webhook settings.</li>
                     <li>When someone submits the form, the data is sent to the webhook and a new <strong>unassigned soul</strong> is created automatically.</li>
                     <li>Leaders can then assign a mentor and route the soul through the people flow.</li>

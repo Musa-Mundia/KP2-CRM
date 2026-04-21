@@ -18,17 +18,10 @@
  *   sendSoulPriorityAlert(mentor, soul, reason)
  */
 
-const { SNSClient, PublishCommand } = require('@aws-sdk/client-sns')
-const { SESClient, SendEmailCommand } = require('@aws-sdk/client-ses')
+// ── Transport disabled — no outbound SMS or email ────────────────────────────
+// AWS SNS/SES calls are intentionally suppressed until production credentials
+// are configured and sending is explicitly re-enabled here.
 
-// ── Client initialisation ────────────────────────────────────────────────────
-
-const region = process.env.AWS_REGION || 'eu-west-2'
-
-const snsClient = new SNSClient({ region })
-const sesClient = new SESClient({ region })
-
-const SES_SENDER  = process.env.SES_SENDER_EMAIL   || 'noreply@churchcrm.org'
 const ADMIN_EMAIL = process.env.ADMIN_NOTIFY_EMAIL || null
 
 // ── Phone number normalisation ───────────────────────────────────────────────
@@ -40,70 +33,24 @@ function normalisePhone(raw) {
     // Already E.164
     if (/^\+[1-9]\d{6,14}$/.test(stripped)) return stripped
 
-    // Kenyan local: 07xx or 01xx (10 digits) → +254
-    if (/^0[17]\d{8}$/.test(stripped)) return '+254' + stripped.slice(1)
-
     // UK local: 07xxx / 01xxx / 02xxx → +44
     if (/^0[1-9]\d{8,9}$/.test(stripped)) return '+44' + stripped.slice(1)
-
-    // Bare 9-digit Kenyan: 7xxxxxxxx → +254
-    if (/^[17]\d{8}$/.test(stripped)) return '+254' + stripped
 
     console.warn(`[Notifications] Cannot normalise phone to E.164: "${raw}"`)
     return null
 }
 
-// ── Core transport ───────────────────────────────────────────────────────────
+// ── Core transport (stubbed — no real sends) ─────────────────────────────────
 
 async function sendSMS(phone, message) {
     const e164 = normalisePhone(phone)
-    if (!e164) {
-        console.warn(`[SNS] Skipping SMS — could not normalise phone: "${phone}"`)
-        return { success: false, error: 'invalid_phone' }
-    }
-
-    try {
-        const command = new PublishCommand({
-            PhoneNumber: e164,
-            Message: message,
-            MessageAttributes: {
-                'AWS.SNS.SMS.SenderID': { DataType: 'String', StringValue: 'ChurchCRM' },
-                'AWS.SNS.SMS.SMSType':  { DataType: 'String', StringValue: 'Transactional' },
-            },
-        })
-        const result = await snsClient.send(command)
-        console.log(`[SNS] SMS sent to ${e164}, MessageId: ${result.MessageId}`)
-        return { success: true, messageId: result.MessageId }
-    } catch (err) {
-        console.error(`[SNS] Failed to send SMS to ${e164}:`, err.message)
-        return { success: false, error: err.message }
-    }
+    console.log(`[SNS stub] SMS suppressed → ${e164 || phone}: "${message}"`)
+    return { success: false, suppressed: true }
 }
 
-async function sendEmail(to, subject, bodyText, bodyHtml = null) {
-    if (!to || !to.includes('@')) {
-        console.warn(`[SES] Skipping email — invalid address: "${to}"`)
-        return { success: false, error: 'invalid_email' }
-    }
-
-    const input = {
-        Destination: { ToAddresses: [to] },
-        Message: {
-            Subject: { Data: subject, Charset: 'UTF-8' },
-            Body: { Text: { Data: bodyText, Charset: 'UTF-8' } },
-        },
-        Source: SES_SENDER,
-    }
-    if (bodyHtml) input.Message.Body.Html = { Data: bodyHtml, Charset: 'UTF-8' }
-
-    try {
-        const result = await sesClient.send(new SendEmailCommand(input))
-        console.log(`[SES] Email sent to ${to}, MessageId: ${result.MessageId}`)
-        return { success: true, messageId: result.MessageId }
-    } catch (err) {
-        console.error(`[SES] Failed to send email to ${to}:`, err.message)
-        return { success: false, error: err.message }
-    }
+async function sendEmail(to, subject, bodyText) {
+    console.log(`[SES stub] Email suppressed → ${to}: "${subject}"`)
+    return { success: false, suppressed: true }
 }
 
 // Respects notificationPrefs — default (no prefs) sends both channels
@@ -218,6 +165,59 @@ async function sendSoulPriorityAlert(mentor, soul, reason) {
     await sendNotification(mentor, subject, msg)
 }
 
+// ── Platform alert helpers (notify platform users, never members) ─────────────
+
+async function _alertRecipients(prefs_key, department) {
+    const Member = getMember()
+    const DepartmentRole = require('../models/DepartmentRole')
+
+    const adminRoles = ['system_admin', 'admin_dept', 'org_head']
+    const admins = await Member.find({
+        platformRole: { $in: adminRoles },
+        status: 'Active',
+        [`notificationPrefs.${prefs_key}`]: { $ne: false },
+    }).select('name email phone notificationPrefs')
+
+    const seen = new Set(admins.map(a => a._id.toString()))
+    const recipients = [...admins]
+
+    if (department) {
+        const deptRole = await DepartmentRole.findOne({ department })
+            .populate('lead sublead', 'name email phone notificationPrefs')
+        for (const person of [deptRole?.lead, deptRole?.sublead]) {
+            if (!person) continue
+            if (seen.has(person._id.toString())) continue
+            if (person.notificationPrefs?.[prefs_key] === false) continue
+            seen.add(person._id.toString())
+            recipients.push(person)
+        }
+    }
+
+    return recipients
+}
+
+async function sendNewAlertNotification(alert) {
+    try {
+        const recipients = await _alertRecipients('attendanceAlerts', alert.department)
+        const subject = 'KP2 CRM: Attendance Alert'
+        const body = `Attendance alert raised for ${alert.memberName}: ${alert.message}`
+        await Promise.allSettled(recipients.map(r => sendNotification(r, subject, body)))
+    } catch (err) {
+        console.error('[Notifications] sendNewAlertNotification error:', err.message)
+    }
+}
+
+async function sendAlertResolutionNotification(alert, resolvedBy) {
+    try {
+        const recipients = await _alertRecipients('alertResolutions', alert.department)
+        const subject = 'KP2 CRM: Alert Resolved'
+        const body = `The attendance alert for ${alert.memberName} was resolved by ${resolvedBy}.`
+        await Promise.allSettled(recipients.map(r => sendNotification(r, subject, body)))
+    } catch (err) {
+        console.error('[Notifications] sendAlertResolutionNotification error:', err.message)
+    }
+}
+
 // ── Domain convenience helpers ────────────────────────────────────────────────
 
 async function sendAttendanceAlert(member, messageText) {
@@ -263,4 +263,7 @@ module.exports = {
     sendSoulUpdateAlert,
     sendInactivityAlert,
     sendSoulPriorityAlert,
+    // Platform-only alert notifications
+    sendNewAlertNotification,
+    sendAlertResolutionNotification,
 }

@@ -96,10 +96,12 @@ const memberSchema = new mongoose.Schema({
                'nb_member', 'followup_member', 'admin_dept', null],
         default: null,
     },
-    // Notification delivery preferences (opt-in per channel)
+    // Notification delivery preferences
     notificationPrefs: {
-        sms:   { type: Boolean, default: true },
-        email: { type: Boolean, default: true },
+        sms:               { type: Boolean, default: true },
+        email:             { type: Boolean, default: true },
+        attendanceAlerts:  { type: Boolean, default: true }, // new attendance alert created
+        alertResolutions:  { type: Boolean, default: true }, // alert resolved by someone
     },
     // Notes about this member (general observations, follow-up records, etc.)
     notes: [{

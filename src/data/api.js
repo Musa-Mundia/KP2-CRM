@@ -291,6 +291,32 @@ export async function authMe() {
     return user
 }
 
+export async function fetchNotificationPrefs(name) {
+    const data = await request(`/members/prefs?name=${encodeURIComponent(name)}`)
+    return data?.notificationPrefs ?? null
+}
+
+export async function updateNotificationPrefs(name, prefs) {
+    const data = await request('/members/prefs', {
+        method: 'PATCH',
+        body: JSON.stringify({ name, prefs }),
+    })
+    return data?.notificationPrefs ?? null
+}
+
+export async function devLogin(name, role, department) {
+    const url = `${BASE_URL}/auth/dev-login`
+    const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, role, department: department || null }),
+    })
+    if (!res.ok) throw new Error('Dev login failed')
+    const { user } = await res.json()
+    return user
+}
+
 export async function authLogout() {
     const url = `${BASE_URL}/auth/logout`
     const res = await fetch(url, {

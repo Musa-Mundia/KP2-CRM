@@ -23,7 +23,9 @@ export function MembersProvider({ children }) {
     // ── Fetch from API on mount, fall back to seed data ─────────
     useEffect(() => {
         let cancelled = false
-        async function load() {
+        let retryTimer = null
+
+        async function load(attempt = 0) {
             try {
                 const [apiMembers, apiAttendance, apiRegisters] = await Promise.all([
                     api.fetchMembers(),
@@ -42,12 +44,21 @@ export function MembersProvider({ children }) {
                 setAttendanceRecords(buildSeedRecords(seedMembers))
                 setRegisters([])
                 setError(err.message)
+                // Auto-retry once after 5s — handles npm run dev startup race
+                // (Vite loads ~1s, MongoDB Atlas connects ~4s)
+                if (attempt === 0) {
+                    retryTimer = setTimeout(() => { if (!cancelled) load(1) }, 5000)
+                }
+                return
             } finally {
                 if (!cancelled) setLoading(false)
             }
         }
         load()
-        return () => { cancelled = true }
+        return () => {
+            cancelled = true
+            clearTimeout(retryTimer)
+        }
     }, [])
 
     // ── Member CRUD ──────────────────────────────────────────────

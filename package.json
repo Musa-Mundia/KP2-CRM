@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently \"vite\" \"nodemon Server/index.js\"",
+    "dev": "concurrently --names server,client --kill-others-on-fail \"nodemon Server/index.js\" \"npm run dev:client\"",
+    "dev:client": "wait-on http://localhost:3000/api/health && vite",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"
@@ -38,6 +39,7 @@
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
     "typescript": "^6.0.3",
-    "vite": "^8.0.1"
+    "vite": "^8.0.1",
+    "wait-on": "^9.0.5"
   }
 }

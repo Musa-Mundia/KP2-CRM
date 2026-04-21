@@ -43,7 +43,7 @@ export const ROLE_LABELS = {
 // ── Navigation items visible to each role ────────────────────────
 export const ROLE_NAV_ITEMS = {
     system_admin: [
-        { label: 'Dashboard', path: '/' },
+        { label: 'Dashboard', path: '/dashboard' },
         { label: 'Departments', path: '/departments' },
         { label: 'Attendance', path: '/attendance' },
         { label: 'Messages', path: '/messages' },
@@ -53,7 +53,7 @@ export const ROLE_NAV_ITEMS = {
         { label: 'System Logs', path: '/system-logs' },
     ],
     org_head: [
-        { label: 'Dashboard', path: '/' },
+        { label: 'Dashboard', path: '/dashboard' },
         { label: 'Departments', path: '/departments' },
         { label: 'Attendance', path: '/attendance' },
         { label: 'Messages', path: '/messages' },
@@ -90,7 +90,7 @@ export const ROLE_NAV_ITEMS = {
         { label: 'Concerns', path: '/concerns' },
     ],
     admin_dept: [
-        { label: 'Dashboard', path: '/' },
+        { label: 'Dashboard', path: '/dashboard' },
         { label: 'Attendance', path: '/attendance' },
         { label: 'Form Integrations', path: '/form-integrations' },
         { label: 'Congregation', path: '/congregation' },

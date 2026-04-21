@@ -42,7 +42,7 @@ const CHANNEL_GENERAL = { id: '__general__', name: 'General Chat', type: 'channe
 const CHANNEL_ALERTS = { id: '__alerts__', name: 'Attendance Alerts', type: 'channel' }
 
 function MessagesPage() {
-    const { messages, resolveMessage, deleteMessages, addGeneralMessage, addDirectMessage } = useMessages()
+    const { messages, resolveMessage, resolveAlertForMember, deleteMessages, addGeneralMessage, addDirectMessage } = useMessages()
     const { members } = useMembers()
     const { user, role } = useUser()
     const { departmentRoles } = useDepartmentRoles()
@@ -65,7 +65,7 @@ function MessagesPage() {
         [messages]
     )
     const alertMessages = useMemo(
-        () => messages.filter(m => m.type === 'attendance_alert').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
+        () => messages.filter(m => m.type === 'attendance_alert' && m.status !== 'resolved').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
         [messages]
     )
 
@@ -440,11 +440,12 @@ function MessagesPage() {
                         )}
                     </div>
                     <div className="flex items-center gap-2">
-                        {selectedConvo === CHANNEL_ALERTS.id && activeMessages.some(m => m.status === 'pending') && (
+                        {selectedConvo === CHANNEL_ALERTS.id && activeMessages.length > 0 && (
                             <button
                                 onClick={() => {
-                                    const pendingIds = activeMessages.filter(m => m.status === 'pending').map(m => m.id)
-                                    pendingIds.forEach(id => resolveMessage(id, user.name))
+                                    activeMessages.forEach(m => {
+                                        if (m.memberId) resolveAlertForMember(m.memberId, user.name)
+                                    })
                                 }}
                                 className="rounded-lg bg-green-50 px-3 py-1.5 text-xs font-medium text-green-600 hover:bg-green-100 border border-green-200 transition-colors"
                             >
@@ -510,7 +511,7 @@ function MessagesPage() {
                                 <div className="text-center text-gray-400 py-12 text-sm">No attendance alerts at this time.</div>
                             ) : (
                                 activeMessages.map(msg => (
-                                    <div key={msg.id} className={`rounded-xl border p-4 bg-white ${msg.status === 'resolved' ? 'opacity-60' : ''}`}>
+                                    <div key={msg.id ?? `unsaved_${msg.memberId}`} className="rounded-xl border p-4 bg-white">
                                         <div className="flex items-start gap-3">
                                             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-400 text-sm font-bold text-white">
                                                 {getInitials(msg.memberName)}
@@ -526,24 +527,21 @@ function MessagesPage() {
                                                 <p className="text-sm text-gray-600 mt-2">{msg.message}</p>
                                                 {msg.phone && <p className="text-xs text-gray-400 mt-1">Phone: {msg.phone}</p>}
                                                 {msg.email && <p className="text-xs text-gray-400">Email: {msg.email}</p>}
-                                                {msg.resolvedBy && (
-                                                    <p className="text-xs text-green-600 mt-1">Resolved by {msg.resolvedBy} {timeAgo(msg.resolvedAt)}</p>
-                                                )}
                                                 <div className="mt-2 flex gap-2">
-                                                    {msg.status === 'pending' && (
+                                                    <button
+                                                        onClick={() => resolveAlertForMember(msg.memberId, user.name)}
+                                                        className="rounded-lg bg-green-50 px-3 py-1 text-xs font-medium text-green-600 hover:bg-green-100 border border-green-200"
+                                                    >
+                                                        Resolve
+                                                    </button>
+                                                    {msg.id && (
                                                         <button
-                                                            onClick={() => resolveMessage(msg.id, user.name)}
-                                                            className="rounded-lg bg-green-50 px-3 py-1 text-xs font-medium text-green-600 hover:bg-green-100 border border-green-200"
+                                                            onClick={() => deleteMessages([msg.id])}
+                                                            className="rounded-lg bg-red-50 px-3 py-1 text-xs font-medium text-red-500 hover:bg-red-100 border border-red-200"
                                                         >
-                                                            Resolve
+                                                            Delete
                                                         </button>
                                                     )}
-                                                    <button
-                                                        onClick={() => deleteMessages([msg.id])}
-                                                        className="rounded-lg bg-red-50 px-3 py-1 text-xs font-medium text-red-500 hover:bg-red-100 border border-red-200"
-                                                    >
-                                                        Delete
-                                                    </button>
                                                 </div>
                                             </div>
                                         </div>

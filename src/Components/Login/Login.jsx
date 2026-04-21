@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ROLES, ROLE_LABELS, ROLES_REQUIRING_DEPARTMENT } from '../../data/roles'
 import { DEPARTMENTS } from '../../data/constants'
+import { devLogin } from '../../data/api'
 
 // TODO: Replace with AWS Cognito / Amplify Auth
 // import { signIn } from 'aws-amplify/auth'
@@ -34,8 +35,19 @@ function LoginPage({ onLogin, onCognitoLogin }) {
 
     const needsDepartment = ROLES_REQUIRING_DEPARTMENT.includes(role)
 
-    function quickLogin(preset) {
-        if (onLogin) onLogin(preset.name, preset.role, preset.department)
+    async function quickLogin(preset) {
+        setLoading(true)
+        setError('')
+        try {
+            await devLogin(preset.name, preset.role, preset.department)
+            if (onLogin) onLogin(preset.name, preset.role, preset.department)
+        } catch (err) {
+            console.error('Quick login error:', err)
+            // Fall back to local-only login if server is unreachable
+            if (onLogin) onLogin(preset.name, preset.role, preset.department)
+        } finally {
+            setLoading(false)
+        }
     }
 
     async function submit(e) {
@@ -58,7 +70,9 @@ function LoginPage({ onLogin, onCognitoLogin }) {
             const res = await authenticateUser(userName, password)
 
             if (res.success) {
-                if (onLogin) onLogin(userName, role, needsDepartment ? department : null)
+                const dept = needsDepartment ? department : null
+                await devLogin(userName, role, dept)
+                if (onLogin) onLogin(userName, role, dept)
             } else {
                 setError(res.message || 'Login failed')
             }
@@ -75,7 +89,7 @@ function LoginPage({ onLogin, onCognitoLogin }) {
             <div className="bg-white rounded-2xl shadow-lg p-6 sm:p-12 w-full max-w-md">
                 <form onSubmit={submit}>
                     <h2 className="text-2xl font-semibold text-center text-blue-800 mb-1">
-                        ChurchCRM
+                        KP2CRM
                     </h2>
                     <p className="text-sm text-center text-gray-400 mb-1">Sign in to your account</p>
                     <div className="mx-auto mb-6 h-1 w-12 rounded bg-blue-600" />
@@ -117,7 +131,7 @@ function LoginPage({ onLogin, onCognitoLogin }) {
                         />
 
                         {/* Role selector — will be replaced by Cognito group claims in production */}
-                        <div>
+                        {/* <div>
                             <label className="block text-xs font-medium text-gray-500 mb-1">Sign in as</label>
                             <select
                                 value={role}
@@ -132,7 +146,7 @@ function LoginPage({ onLogin, onCognitoLogin }) {
                             <p className="text-xs text-gray-400 mt-1">
                                 Role selection is temporary — will be set by Cognito when auth is connected.
                             </p>
-                        </div>
+                        </div> */}
 
                         {/* Department selector — shown for leader and member roles */}
                         {needsDepartment && (

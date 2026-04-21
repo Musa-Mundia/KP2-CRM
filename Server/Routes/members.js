@@ -33,6 +33,36 @@ function diffChanges(before, after) {
     return changes
 }
 
+// GET /api/members/prefs?name=X — get notification prefs by display name
+router.get('/prefs', async (req, res) => {
+    const { name } = req.query
+    if (!name) return res.status(400).json({ message: 'name query param required' })
+    try {
+        const member = await Member.findOne({ name }).select('notificationPrefs')
+        if (!member) return res.status(404).json({ message: 'Member not found' })
+        res.json({ notificationPrefs: member.notificationPrefs })
+    } catch (err) {
+        res.status(500).json({ message: err.message })
+    }
+})
+
+// PATCH /api/members/prefs — update notification prefs by display name
+router.patch('/prefs', async (req, res) => {
+    const { name, prefs } = req.body
+    if (!name || !prefs) return res.status(400).json({ message: 'name and prefs required' })
+    try {
+        const member = await Member.findOneAndUpdate(
+            { name },
+            { $set: { notificationPrefs: prefs } },
+            { new: true }
+        ).select('notificationPrefs')
+        if (!member) return res.status(404).json({ message: 'Member not found' })
+        res.json({ notificationPrefs: member.notificationPrefs })
+    } catch (err) {
+        res.status(500).json({ message: err.message })
+    }
+})
+
 // GET /api/members - Get all members
 router.get('/', async (req, res) => {
     try {
@@ -206,10 +236,17 @@ router.delete('/:id', async (req, res) => {
 // PUT /api/members/:id/notification-prefs - Update notification preferences
 router.put('/:id/notification-prefs', async (req, res) => {
     try {
-        const { sms, email } = req.body
+        const { sms, email, attendanceAlerts, alertResolutions } = req.body
         const member = await Member.findByIdAndUpdate(
             req.params.id,
-            { notificationPrefs: { sms: sms !== false, email: email !== false } },
+            {
+                notificationPrefs: {
+                    sms:              sms              !== false,
+                    email:            email            !== false,
+                    attendanceAlerts: attendanceAlerts !== false,
+                    alertResolutions: alertResolutions !== false,
+                },
+            },
             { new: true }
         )
         if (!member) return res.status(404).json({ message: 'Member not found' })
