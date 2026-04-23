@@ -25,7 +25,7 @@ function Sidebar({ activePage, onLogout, navItems = [], badgeCounts = {}, isOpen
                             <div className="flex items-center gap-2.5">
                                 <DoveLogo className="w-7 h-7 text-white" />
                                 <h1 className="text-xl font-bold text-white leading-tight">
-                                    KP2 CRM <span className="text-xs font-normal text-blue-300">v0.9</span>
+                                    KP2 CRM <span className="text-xs font-normal text-blue-300">v1.0</span>
                                 </h1>
                             </div>
                             {/* Mobile close button */}
