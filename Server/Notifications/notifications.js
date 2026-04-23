@@ -80,10 +80,22 @@ async function sendSMS(phone, message) {
     }
 }
 
-// Site notification (in-app bell) 
+// Site notification (in-app bell) — only created for users with an active Cognito session
 
 async function createSiteNotification({ recipientName, recipientRole, subject, message, type = 'general' }) {
     try {
+        // If targeting a specific user by name, only deliver if they have logged in via Cognito
+        if (recipientName) {
+            const Session = require('../models/Session')
+            const hasSession = await Session.exists({
+                userName: recipientName,
+                expiresAt: { $gt: new Date() },
+            })
+            if (!hasSession) {
+                console.log(`[Notifications] Skipped — "${recipientName}" has no active session`)
+                return null
+            }
+        }
         const SiteNotification = require('../models/SiteNotification')
         return await SiteNotification.create({ recipientName, recipientRole, subject, message, type })
     } catch (err) {
@@ -92,13 +104,8 @@ async function createSiteNotification({ recipientName, recipientRole, subject, m
     }
 }
 
-// SMS-only transport (email removed — text notifications only)
+// In-app only — SMS disabled; notifications go to logged-in users via site notifications
 async function sendNotification(recipient, subject, message, type = 'general') {
-    const smsEnabled = recipient.notificationPrefs?.sms !== false
-    const sms = smsEnabled && recipient.phone
-        ? await sendSMS(recipient.phone, message)
-        : { success: false, suppressed: true }
-
     const site = await createSiteNotification({
         recipientName: recipient.name,
         subject,
@@ -106,7 +113,7 @@ async function sendNotification(recipient, subject, message, type = 'general') {
         type,
     })
 
-    return { sms, site }
+    return { sms: { success: false, suppressed: true }, site }
 }
 
 //  Role-based broadcast 
@@ -285,9 +292,13 @@ async function sendConcernNotification({ email, recipientName, message, memberNa
 }
 
 async function sendWelcomeSMS(member) {
-    if (!member.phone) return
-    const msg = `Welcome to KP2 Church, ${member.name}! We're glad you're here. A team member will be in touch soon.`
-    await sendSMS(member.phone, msg)
+    // SMS disabled — welcome notification delivered in-app only
+    await createSiteNotification({
+        recipientName: member.name,
+        subject: 'Welcome to KP2 Church!',
+        message: `Welcome, ${member.name}! We're glad you're here. A team member will be in touch soon.`,
+        type: 'general',
+    })
 }
 
 

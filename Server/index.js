@@ -17,7 +17,7 @@ const webhooksRoutes = require('./Routes/webhooks')
 const concernsRoutes = require('./Routes/concerns')
 const sessionsRoutes = require('./Routes/sessions')
 const authRoutes = require('./Routes/auth')
-const siteNotificationsRoutes = require('./routes/siteNotifications')
+const siteNotificationsRoutes = require('./Routes/siteNotifications')
 
 // jobs scheduler
 const scheduler = require('./jobs/scheduler')
@@ -26,12 +26,17 @@ const app = express()
 
 // Middleware
 const allowedOrigins = process.env.FRONTEND_URL
-    ? [process.env.FRONTEND_URL]
+    ? [process.env.FRONTEND_URL, 'http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175']
     : ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175']
 
 app.use(cors({
- origin: ['https://main.d30xw13ve8j5fn.amplifyapp.com/'],
-  credentials: true
+    origin: (origin, callback) => {
+        // Allow requests with no origin (mobile apps, curl, server-to-server)
+        if (!origin) return callback(null, true)
+        if (allowedOrigins.includes(origin)) return callback(null, true)
+        callback(new Error(`CORS: origin "${origin}" not allowed`))
+    },
+    credentials: true,
 }))
 app.use(express.json())
 

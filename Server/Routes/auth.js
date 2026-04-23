@@ -153,6 +153,7 @@ router.get('/callback', async (req, res) => {
         const expiresAt = new Date(Date.now() + SESSION_MAX_AGE * 1000)
         await Session.create({
             sessionId,
+            userName: user.name,
             data: JSON.stringify({ user }),
             expiresAt,
         })
@@ -215,6 +216,7 @@ router.post('/dev-login', async (req, res) => {
 
         await Session.create({
             sessionId,
+            userName: name,
             data: JSON.stringify({ user }),
             expiresAt,
         })

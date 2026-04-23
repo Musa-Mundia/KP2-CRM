@@ -7,6 +7,10 @@ const sessionSchema = new mongoose.Schema({
         unique: true,
         index: true,
     },
+    userName: {
+        type: String,
+        index: true,
+    },
     data: {
         type: String,
         required: true,

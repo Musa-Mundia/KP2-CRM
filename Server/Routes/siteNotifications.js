@@ -1,6 +1,5 @@
 const router = require('express').Router()
 const SiteNotification = require('../models/SiteNotification')
-const { sendSMS } = require('../Notifications/notifications')
 
 // GET /api/site-notifications?name=X&role=Y  — fetch unread + recent for a user
 router.get('/', async (req, res) => {
@@ -56,18 +55,11 @@ router.patch('/:id/read', async (req, res) => {
     }
 })
 
-// POST /api/site-notifications/test-alert  — Send SMS + site notification to admin
+// POST /api/site-notifications/test-alert  — Send in-app notification to admin
 router.post('/test-alert', async (req, res) => {
     try {
-        const adminPhone = process.env.ADMIN_NOTIFY_NUMBER
-        if (!adminPhone) {
-            return res.status(400).json({ message: 'ADMIN_NOTIFY_NUMBER not set in config.env' })
-        }
-
         const subject = 'KP2 CRM: Attendance Alert'
         const message = 'Test alert: John Smith has not attended service in 3+ weeks. Please follow up.'
-
-        const smsResult = await sendSMS(adminPhone, message)
 
         const siteNote = await SiteNotification.create({
             recipientRole: 'system_admin',
@@ -76,7 +68,7 @@ router.post('/test-alert', async (req, res) => {
             type: 'attendance_alert',
         })
 
-        res.json({ sms: smsResult, siteNotification: siteNote })
+        res.json({ siteNotification: siteNote })
     } catch (err) {
         res.status(500).json({ message: err.message })
     }

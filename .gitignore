@@ -14,6 +14,7 @@ dist
 .env
 .env.local
 .env.*.local
+Server/config.env
 dist-ssr
 *.local
 
