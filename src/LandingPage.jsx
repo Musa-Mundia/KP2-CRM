@@ -38,15 +38,6 @@ const LandingPage = () => {
                         
                     Sign In
                 </Link>
-
-                <div className="flex items-center justify-center gap-4 mt-6">
-                    {['Secure access', 'Role-based', 'Cloud-backed'].map(tag => (
-                        <span key={tag} className="text-xs text-gray-400 flex items-center gap-1">
-                            <span className="w-1 h-1 rounded-full bg-blue-300 inline-block" />
-                            {tag}
-                        </span>
-                    ))}
-                </div>
             </div>
 
             <p className="relative z-10 text-blue-300/60 text-xs mt-8">
