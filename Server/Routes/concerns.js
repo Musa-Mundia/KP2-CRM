@@ -1,7 +1,7 @@
 const express = require('express')
 const router = express.Router()
 const Concern = require('../models/Concern')
-const { sendRoleNotification } = require('../services/notifications')
+const { sendRoleNotification } = require('../Notifications/notifications')
 
 // ── Escalation target mapping ──
 function getEscalationTarget(reporterRole, category) {

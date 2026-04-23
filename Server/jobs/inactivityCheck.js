@@ -7,7 +7,7 @@
 const Member = require('../models/Member')
 const DepartmentRole = require('../models/DepartmentRole')
 const Message = require('../models/Message')
-const { sendInactivityAlert } = require('../services/notifications')
+const { sendInactivityAlert } = require('../Notifications/notifications')
 
 const THREE_WEEKS_MS = 21 * 24 * 60 * 60 * 1000
 

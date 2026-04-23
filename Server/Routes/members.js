@@ -2,7 +2,7 @@ const express = require('express')
 const router = express.Router()
 const Member = require('../models/Member')
 const AuditLog = require('../models/AuditLog')
-const { sendRoleNotification } = require('../services/notifications')
+const { sendRoleNotification } = require('../Notifications/notifications')
 
 // Scalar fields tracked for audit diffs
 const TRACKED_FIELDS = [

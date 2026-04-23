@@ -326,3 +326,27 @@ export async function authLogout() {
     if (!res.ok) throw new Error('Logout failed')
     return res.json()
 }
+
+// ── Site notifications ────────────────────────────────────────────
+
+export async function fetchSiteNotifications(name, role) {
+    const params = new URLSearchParams()
+    if (name) params.set('name', name)
+    if (role) params.set('role', role)
+    return request(`/site-notifications?${params}`)
+}
+
+export async function markNotificationRead(id) {
+    return request(`/site-notifications/${id}/read`, { method: 'PATCH' })
+}
+
+export async function markAllNotificationsRead(name, role) {
+    return request('/site-notifications/read-all', {
+        method: 'PATCH',
+        body: JSON.stringify({ name, role }),
+    })
+}
+
+export async function sendTestAlert() {
+    return request('/site-notifications/test-alert', { method: 'POST' })
+}

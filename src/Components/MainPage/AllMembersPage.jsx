@@ -1,8 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
 import { useMembers } from '../../data/useMembers'
 import MemberForm from '../MemberForm/MemberForm'
-import MemberDetailPage from '../Views/MemberDetailPage'
 import searchIcon from '../../assets/search-loading-svgrepo-com.svg'
 import { CONTACT_TYPES } from '../../data/constants'
 
@@ -18,11 +17,12 @@ const PAGE_SIZE = 30
 
 function AllMembersPage({ readOnly = false }) {
     const [searchParams] = useSearchParams()
+    const navigate = useNavigate()
+    const location = useLocation()
     const { members } = useMembers()
     const [search, setSearch] = useState('')
     const [page, setPage] = useState(1)
     const [showForm, setShowForm] = useState(false)
-    const [selectedMember, setSelectedMember] = useState(null)
     const [statusFilter, setStatusFilter] = useState(searchParams.get('statusFilter') ?? 'all')
     const [attendanceFilter, setAttendanceFilter] = useState(searchParams.get('attendanceFilter') ?? 'all')
 
@@ -31,7 +31,6 @@ function AllMembersPage({ readOnly = false }) {
         const af = searchParams.get('attendanceFilter')
         setSearch('')
         setPage(1)
-        setSelectedMember(null)
         if (sf) setStatusFilter(sf)
         else setStatusFilter('all')
         if (af) setAttendanceFilter(af)
@@ -89,19 +88,7 @@ function AllMembersPage({ readOnly = false }) {
 
     const hasActiveFilters = statusFilter !== 'all' || attendanceFilter !== 'all'
 
-    // ── Detail view ──
-    if (selectedMember) {
-        return (
-            <MemberDetailPage
-                member={selectedMember}
-                onBack={() => setSelectedMember(null)}
-                onMemberUpdated={() => setSelectedMember(null)}
-                readOnly={readOnly}
-            />
-        )
-    }
-
-    // ── List view ──
+    const basePath = location.pathname.startsWith('/congregation') ? '/congregation' : '/all-members'
     return (
         <div className="space-y-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -185,7 +172,7 @@ function AllMembersPage({ readOnly = false }) {
                                 paged.map((m, idx) => (
                                     <tr
                                         key={m.id}
-                                        onClick={() => setSelectedMember(m)}
+                                        onClick={() => navigate(`${basePath}/${m.id}`)}
                                         className={`border-b border-gray-200 transition-colors cursor-pointer hover:bg-blue-50
                                             ${idx % 2 === 1 ? 'bg-gray-50' : 'bg-white'}`}
                                     >

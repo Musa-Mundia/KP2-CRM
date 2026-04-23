@@ -11,7 +11,7 @@ const SEVERITIES = [
     { value: 'critical', label: 'Critical' },
 ]
 
-function ConcernForm({ member = null, onClose, onSaved }) {
+function ConcernForm({ member = null, onClose, onSaved, inline = false }) {
     const { user, role, department } = useUser()
     const { createConcern } = useConcerns()
 
@@ -86,18 +86,23 @@ function ConcernForm({ member = null, onClose, onSaved }) {
 
     return (
         <>
-            <div className="fixed inset-0 z-50 bg-black/40" onClick={onClose} />
-            <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-50 mx-auto max-w-lg rounded-2xl bg-white shadow-xl overflow-hidden">
+            {!inline && <div className="fixed inset-0 z-50 bg-black/40" onClick={onClose} />}
+            <div className={inline
+                ? 'rounded-xl bg-white shadow-sm border border-gray-200 overflow-hidden'
+                : 'fixed inset-x-4 top-1/2 -translate-y-1/2 z-50 mx-auto max-w-lg rounded-2xl bg-white shadow-xl overflow-hidden'
+            }>
                 <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
                     <h3 className="text-lg font-semibold text-gray-900">Flag a Concern</h3>
-                    <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600">
-                        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
+                    {!inline && (
+                        <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600">
+                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    )}
                 </div>
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+                <form onSubmit={handleSubmit} className={`p-6 space-y-4 ${inline ? '' : 'max-h-[70vh] overflow-y-auto'}`}>
                     {/* Subject — member name or free text */}
                     {member ? (
                         <div className="rounded-lg bg-gray-50 px-4 py-3 border border-gray-200">

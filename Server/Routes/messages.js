@@ -4,7 +4,7 @@ const Message = require('../models/Message')
 const SoulUpdate = require('../models/SoulUpdate')
 const AuditLog = require('../models/AuditLog')
 const Member = require('../models/Member')
-const { sendManualMessageNotification, sendConcernNotification, sendNewAlertNotification, sendAlertResolutionNotification } = require('../services/notifications')
+const { sendManualMessageNotification, sendConcernNotification, sendNewAlertNotification, sendAlertResolutionNotification } = require('../Notifications/notifications')
 
 // Roles that see all attendance alerts (not just their own department)
 const GLOBAL_ALERT_ROLES = ['nb_leader', 'followup_leader', 'org_head', 'admin_dept', 'system_admin']

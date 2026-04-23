@@ -6,7 +6,7 @@
 
 const Member = require('../models/Member')
 const SoulUpdate = require('../models/SoulUpdate')
-const { sendNotification } = require('../services/notifications')
+const { sendNotification } = require('../Notifications/notifications')
 
 const THREE_WEEKS_MS = 21 * 24 * 60 * 60 * 1000
 

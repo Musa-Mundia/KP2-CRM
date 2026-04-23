@@ -3,7 +3,7 @@ const router = express.Router()
 const Member = require('../models/Member')
 const SoulUpdate = require('../models/SoulUpdate')
 const Attendance = require('../models/Attendance')
-const { sendSoulUpdateAlert } = require('../services/notifications')
+const { sendSoulUpdateAlert } = require('../Notifications/notifications')
 
 // GET /api/souls/journey-stats - Get counts per step/status for People Flow
 router.get('/journey-stats', async (req, res) => {

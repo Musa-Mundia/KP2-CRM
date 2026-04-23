@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ROLES, ROLE_LABELS, ROLES_REQUIRING_DEPARTMENT } from '../../data/roles'
 import { DEPARTMENTS } from '../../data/constants'
 import { devLogin } from '../../data/api'
+import DoveLogo from '../../assets/DoveLogo'
 
 // TODO: Replace with AWS Cognito / Amplify Auth
 // import { signIn } from 'aws-amplify/auth'
@@ -11,7 +12,7 @@ async function authenticateUser(username, password) {
     return { success: true }
 }
 
-// ── Quick-login presets for testing ─────────────────────────────
+// Quick-login presets for testing (without needing to set up Cognito users) 
 const TEST_PRESETS = [
     { label: 'System Admin',       name: 'Admin',           role: ROLES.SYSTEM_ADMIN,       department: null },
     { label: 'Org Head',           name: 'Pastor James',    role: ROLES.ORG_HEAD,           department: null },
@@ -88,11 +89,14 @@ function LoginPage({ onLogin, onCognitoLogin }) {
         <div className="bg-blue-600 min-h-screen flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl shadow-lg p-6 sm:p-12 w-full max-w-md">
                 <form onSubmit={submit}>
-                    <h2 className="text-2xl font-semibold text-center text-blue-800 mb-1">
-                        KP2CRM
-                    </h2>
-                    <p className="text-sm text-center text-gray-400 mb-1">Sign in to your account</p>
-                    <div className="mx-auto mb-6 h-1 w-12 rounded bg-blue-600" />
+                    <div className="flex flex-col items-center mb-6">
+                        <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center mb-4 shadow-md">
+                            <DoveLogo className="w-10 h-10 text-white" />
+                        </div>
+                        <h2 className="text-2xl font-bold text-blue-900 mb-0.5">KP2 CRM</h2>
+                        <p className="text-xs font-semibold text-blue-500 uppercase tracking-widest">Church Management Platform</p>
+                    </div>
+                    <p className="text-sm text-center text-gray-400 mb-4">Sign in to your account</p>
 
                     {error && (
                         <div className="mb-4 rounded bg-red-100 p-3 text-sm text-red-700">

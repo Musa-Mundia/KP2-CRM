@@ -5,7 +5,7 @@ const express = require('express')
 const cors = require('cors')
 const connectDB = require('./db')
 
-// Import routes
+// route imports
 const membersRoutes = require('./Routes/members')
 const attendanceRoutes = require('./Routes/attendance')
 const registersRoutes = require('./Routes/registers')
@@ -17,8 +17,9 @@ const webhooksRoutes = require('./Routes/webhooks')
 const concernsRoutes = require('./Routes/concerns')
 const sessionsRoutes = require('./Routes/sessions')
 const authRoutes = require('./Routes/auth')
+const siteNotificationsRoutes = require('./routes/siteNotifications')
 
-// Import scheduler
+// jobs scheduler
 const scheduler = require('./jobs/scheduler')
 
 const app = express()
@@ -49,6 +50,7 @@ app.use('/api/webhooks', webhooksRoutes)
 app.use('/api/concerns', concernsRoutes)
 app.use('/api/sessions', sessionsRoutes)
 app.use('/api/auth', authRoutes)
+app.use('/api/site-notifications', siteNotificationsRoutes)
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -68,7 +70,7 @@ connectDB().then(() => {
     app.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`)
 
-        // Initialize job scheduler
+        // job scheduler initialization
         scheduler.init()
     })
 })

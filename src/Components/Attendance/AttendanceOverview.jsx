@@ -1,12 +1,12 @@
 import { Fragment, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { SERVICE_DAYS, MEMBER_CATEGORIES, CATEGORY_STYLES } from '../../data/constants'
 import { fmt } from '../../data/attendanceHelpers'
 import AttendanceChart from './AttendanceChart'
-import MemberAttendanceModal from './MemberAttendanceModal'
 
 function AttendanceOverview({ members, records, weeks }) {
+    const navigate = useNavigate()
     const [viewMode, setViewMode] = useState('grid')
-    const [selectedMember, setSelectedMember] = useState(null)
 
     return (
         <div className="space-y-4">
@@ -65,7 +65,7 @@ function AttendanceOverview({ members, records, weeks }) {
                                         <tr key={m.id} className={`border-b border-gray-50 ${idx % 2 === 1 ? 'bg-gray-50' : ''}`}>
                                             <td className="px-3 py-2 whitespace-nowrap">
                                                 <button
-                                                    onClick={() => setSelectedMember(m)}
+                                                    onClick={() => navigate(`/attendance/member/${m.id}`)}
                                                     className="font-medium text-blue-600 hover:underline text-left"
                                                 >
                                                     {m.name}
@@ -105,14 +105,6 @@ function AttendanceOverview({ members, records, weeks }) {
                 </div>
             )}
 
-            {selectedMember && (
-                <MemberAttendanceModal
-                    member={selectedMember}
-                    records={records}
-                    weeks={weeks}
-                    onClose={() => setSelectedMember(null)}
-                />
-            )}
         </div>
     )
 }

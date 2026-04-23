@@ -1,3 +1,6 @@
+// File used to generate seed data for development/testing. 
+// This will clear existing Member, DepartmentRole, and Attendance data and populate with a predefined set of members and realistic attendance records.
+
 const path = require('path')
 require('dotenv').config({ path: path.join(__dirname, 'config.env') })
 
@@ -7,7 +10,8 @@ const Member = require('./models/Member')
 const DepartmentRole = require('./models/DepartmentRole')
 const Attendance = require('./models/Attendance')
 
-// ── Helpers ───────────────────────────────────────────────────
+//  Helpers for attendance date generation that matches frontend logic, so lastAttendance values are realistic and display properly in the UI. 
+// These are replicated from attendanceHelpers.js to ensure byte-identical weekOf strings.
 const NOW = new Date()
 
 // Simple date N weeks back (for member lastAttendance display values)
@@ -45,7 +49,6 @@ function getRecentWeekDates(count) {
 
 // 63% attendance model:
 //   Active members ~69.5% per service, Inactive ~5%
-// Combined (90% active, 10% inactive): 0.9×0.695 + 0.1×0.05 ≈ 0.63
 function isPresent(memberStatus) {
     return memberStatus === 'Active'
         ? Math.random() < 0.695
@@ -53,9 +56,8 @@ function isPresent(memberStatus) {
 }
 
 const seedMembers = [
-    // ─────────────────────────────────────────────────────────────
-    // MUSIC MINISTRY (10 members — leader: Jane Cooper)
-    // ─────────────────────────────────────────────────────────────
+
+    // MUSIC MINISTRY 
     { name: 'Jane Cooper',       platformRole: 'leader',   memberType: 'Serving', phone: '07412345678', email: 'jane.c@church.org',       departments: ['Music Ministry'],       status: 'Active',   lastAttendance: weeksAgo(0), category: 'coreTeam' },
     { name: 'Jerome Bell',                                  memberType: 'Serving', phone: '07856789012', email: 'jerome.b@church.org',     departments: ['Music Ministry'],       status: 'Active',   lastAttendance: weeksAgo(0), category: 'coreTeam' },
     { name: 'Emily Carter',                                 memberType: 'Serving', phone: '07700100013', email: 'emily.c@church.org',      departments: ['Music Ministry'],       status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
@@ -67,9 +69,7 @@ const seedMembers = [
     { name: 'Naomi Bright',                                 memberType: 'Serving', phone: '07700100019', email: 'naomi.br@church.org',     departments: ['Music Ministry'],       status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
     { name: 'Leon Okafor',                                  memberType: 'Serving', phone: '07700100020', email: 'leon.o@church.org',       departments: ['Music Ministry'],       status: 'Active',   lastAttendance: weeksAgo(2), category: 'normal' },
 
-    // ─────────────────────────────────────────────────────────────
-    // MEDIA (7 members — leader: Marvin McKinney)
-    // ─────────────────────────────────────────────────────────────
+    // MEDIA 
     { name: 'Marvin McKinney',   platformRole: 'leader',   memberType: 'Serving', phone: '07745678901', email: 'marvin.m@church.org',     departments: ['Media'],               status: 'Active',   lastAttendance: weeksAgo(0), category: 'coreTeam' },
     { name: 'Andrew Parker',                                memberType: 'Serving', phone: '07700100041', email: 'andrew.p@church.org',     departments: ['Media'],               status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Rachel Stevens',                               memberType: 'Serving', phone: '07700100042', email: 'rachel.s@church.org',     departments: ['Media'],               status: 'Active',   lastAttendance: weeksAgo(0), category: 'university' },
@@ -78,9 +78,7 @@ const seedMembers = [
     { name: 'Connor Walsh',                                 memberType: 'Serving', phone: '07700100045', email: 'connor.w@church.org',     departments: ['Media'],               status: 'Active',   lastAttendance: weeksAgo(0), category: 'university' },
     { name: 'Fatima Osei',                                  memberType: 'Serving', phone: '07700100046', email: 'fatima.o@church.org',     departments: ['Media'],               status: 'Inactive', lastAttendance: weeksAgo(5), category: 'normal' },
 
-    // ─────────────────────────────────────────────────────────────
     // LIVE VISUALS (6 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Floyd Miles',                                  memberType: 'Serving', phone: '07523456789', email: 'floyd.m@church.org',      departments: ['Live Visuals'],         status: 'Active',   lastAttendance: weeksAgo(0), category: 'coreTeam' },
     { name: 'Grace Edwards',                                memberType: 'Serving', phone: '07700100047', email: 'grace.e@church.org',      departments: ['Live Visuals'],         status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Peter Holland',                                memberType: 'Serving', phone: '07700100048', email: 'peter.h@church.org',      departments: ['Live Visuals'],         status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
@@ -88,9 +86,7 @@ const seedMembers = [
     { name: 'James Crawford',                               memberType: 'Serving', phone: '07700100050', email: 'james.c@church.org',      departments: ['Live Visuals'],         status: 'Inactive', lastAttendance: weeksAgo(6), category: 'normal' },
     { name: 'Zara Mensah',                                  memberType: 'Serving', phone: '07700100051', email: 'zara.m@church.org',       departments: ['Live Visuals'],         status: 'Active',   lastAttendance: weeksAgo(1), category: 'university' },
 
-    // ─────────────────────────────────────────────────────────────
     // HOSPITALITY (6 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Sarah Johnson',                                memberType: 'Serving', phone: '07700100052', email: 'sarah.j@church.org',      departments: ['Hospitality'],          status: 'Active',   lastAttendance: weeksAgo(0), category: 'coreTeam' },
     { name: 'Michael Brown',                                memberType: 'Serving', phone: '07700100053', email: 'michael.b@church.org',    departments: ['Hospitality'],          status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Hannah Davis',                                 memberType: 'Serving', phone: '07700100054', email: 'hannah.d@church.org',     departments: ['Hospitality'],          status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
@@ -98,9 +94,7 @@ const seedMembers = [
     { name: 'Emma Taylor',                                  memberType: 'Serving', phone: '07700100056', email: 'emma.t@church.org',       departments: ['Hospitality'],          status: 'Inactive', lastAttendance: weeksAgo(5), category: 'university' },
     { name: 'Caleb Asante',                                 memberType: 'Serving', phone: '07700100057', email: 'caleb.a@church.org',      departments: ['Hospitality'],          status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
 
-    // ─────────────────────────────────────────────────────────────
-    // ADMIN (6 members — admin_dept: Priya Patel)
-    // ─────────────────────────────────────────────────────────────
+    // ADMIN (6 members)
     { name: 'Priya Patel',       platformRole: 'admin_dept', memberType: 'Serving', phone: '07700100058', email: 'priya.p@church.org',    departments: ['Admin'],                status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Christopher White',                            memberType: 'Serving', phone: '07700100059', email: 'chris.w@church.org',      departments: ['Admin'],                status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
     { name: 'Victoria Adams',                               memberType: 'Serving', phone: '07700100060', email: 'victoria.a@church.org',   departments: ['Admin'],                status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
@@ -108,9 +102,7 @@ const seedMembers = [
     { name: 'Elizabeth Clark',                              memberType: 'Serving', phone: '07700100062', email: 'elizabeth.c@church.org',  departments: ['Admin'],                status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
     { name: 'Abigail Nwosu',                                memberType: 'Serving', phone: '07700100063', email: 'abigail.n@church.org',    departments: ['Admin'],                status: 'Inactive', lastAttendance: weeksAgo(4), category: 'university' },
 
-    // ─────────────────────────────────────────────────────────────
     // SERVICE COORDINATION (6 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Amanda Liu',                                   memberType: 'Serving', phone: '07700100064', email: 'amanda.l@church.org',     departments: ['Service Coordination'], status: 'Active',   lastAttendance: weeksAgo(1), category: 'coreTeam' },
     { name: 'Benjamin Torres',                              memberType: 'Serving', phone: '07700100065', email: 'benjamin.t@church.org',   departments: ['Service Coordination'], status: 'Active',   lastAttendance: weeksAgo(2), category: 'normal' },
     { name: 'Catherine Reed',                               memberType: 'Serving', phone: '07700100066', email: 'catherine.r@church.org',  departments: ['Service Coordination'], status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
@@ -118,9 +110,7 @@ const seedMembers = [
     { name: 'Margaret Hall',                                memberType: 'Serving', phone: '07700100068', email: 'margaret.h@church.org',   departments: ['Service Coordination'], status: 'Inactive', lastAttendance: weeksAgo(6), category: 'normal' },
     { name: 'Isaac Boateng',                                memberType: 'Serving', phone: '07700100069', email: 'isaac.bo@church.org',     departments: ['Service Coordination'], status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
 
-    // ─────────────────────────────────────────────────────────────
     // SOUND (6 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Jacob Jones',                                  memberType: 'Serving', phone: '07478901234', email: 'jacob.j@church.org',      departments: ['Sound'],                status: 'Active',   lastAttendance: weeksAgo(0), category: 'coreTeam' },
     { name: 'David Porter',                                 memberType: 'Serving', phone: '07700100070', email: 'david.p@church.org',      departments: ['Sound'],                status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'William Hart',                                 memberType: 'Serving', phone: '07700100071', email: 'william.ha@church.org',   departments: ['Sound'],                status: 'Active',   lastAttendance: weeksAgo(0), category: 'university' },
@@ -128,9 +118,7 @@ const seedMembers = [
     { name: 'George Barrett',                               memberType: 'Serving', phone: '07700100073', email: 'george.b@church.org',     departments: ['Sound'],                status: 'Inactive', lastAttendance: weeksAgo(5), category: 'normal' },
     { name: 'Miriam Adjei',                                 memberType: 'Serving', phone: '07700100074', email: 'miriam.a@church.org',     departments: ['Sound'],                status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
 
-    // ─────────────────────────────────────────────────────────────
     // SANCTUARY (6 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Lucy Stewart',                                 memberType: 'Serving', phone: '07700100075', email: 'lucy.s@church.org',       departments: ['Sanctuary'],            status: 'Active',   lastAttendance: weeksAgo(0), category: 'coreTeam' },
     { name: 'David Kim',                                    memberType: 'Serving', phone: '07700100076', email: 'david.k@church.org',      departments: ['Sanctuary'],            status: 'Active',   lastAttendance: weeksAgo(1), category: 'university' },
     { name: 'Rebecca Marshall',                             memberType: 'Serving', phone: '07700100077', email: 'rebecca.m@church.org',    departments: ['Sanctuary'],            status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
@@ -138,9 +126,7 @@ const seedMembers = [
     { name: 'Olivia Richardson',                            memberType: 'Serving', phone: '07700100079', email: 'olivia.r@church.org',     departments: ['Sanctuary'],            status: 'Inactive', lastAttendance: weeksAgo(7), category: 'normal' },
     { name: 'Aaron Kwame',                                  memberType: 'Serving', phone: '07700100080', email: 'aaron.k@church.org',      departments: ['Sanctuary'],            status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
 
-    // ─────────────────────────────────────────────────────────────
     // SET UP (6 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Nathan Brooks',                                memberType: 'Serving', phone: '07700100081', email: 'nathan.b@church.org',     departments: ['Set Up'],               status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
     { name: 'Rachel Green',                                 memberType: 'Serving', phone: '07700100082', email: 'rachel.g@church.org',     departments: ['Set Up'],               status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Matthew Scott',                                memberType: 'Serving', phone: '07700100083', email: 'matthew.s@church.org',    departments: ['Set Up'],               status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
@@ -148,9 +134,7 @@ const seedMembers = [
     { name: 'Patrick Moore',                                memberType: 'Serving', phone: '07700100085', email: 'patrick.m@church.org',    departments: ['Set Up'],               status: 'Inactive', lastAttendance: weeksAgo(7), category: 'normal' },
     { name: 'Dorcas Amponsah',                              memberType: 'Serving', phone: '07700100086', email: 'dorcas.a@church.org',     departments: ['Set Up'],               status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
 
-    // ─────────────────────────────────────────────────────────────
     // EVANGELISM (6 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Kristin Watson',                               memberType: 'Serving', phone: '07589012345', email: 'kristin.w@church.org',    departments: ['Evangelism'],            status: 'Active',   lastAttendance: weeksAgo(0), category: 'coreTeam' },
     { name: 'Jonathan Peters',                              memberType: 'Serving', phone: '07700100090', email: 'jonathan.p@church.org',   departments: ['Evangelism'],            status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Helen Murray',                                 memberType: 'Serving', phone: '07700100091', email: 'helen.m@church.org',      departments: ['Evangelism'],            status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
@@ -158,9 +142,7 @@ const seedMembers = [
     { name: 'Dorothy Palmer',                               memberType: 'Serving', phone: '07700100093', email: 'dorothy.p@church.org',    departments: ['Evangelism'],            status: 'Inactive', lastAttendance: weeksAgo(5), category: 'normal' },
     { name: 'Elijah Frimpong',                              memberType: 'Serving', phone: '07700100094', email: 'elijah.f@church.org',     departments: ['Evangelism'],            status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
 
-    // ─────────────────────────────────────────────────────────────
     // K-DANCERS (6 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Bethany Cooper',                               memberType: 'Serving', phone: '07700100095', email: 'bethany.c@church.org',    departments: ['K-Dancers'],            status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Tamara Reyes',                                 memberType: 'Serving', phone: '07700100096', email: 'tamara.r@church.org',     departments: ['K-Dancers'],            status: 'Active',   lastAttendance: weeksAgo(0), category: 'university' },
     { name: 'Isabelle Ward',                                memberType: 'Serving', phone: '07700100097', email: 'isabelle.w@church.org',   departments: ['K-Dancers'],            status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
@@ -168,9 +150,7 @@ const seedMembers = [
     { name: 'Katherine Ross',                               memberType: 'Serving', phone: '07700100099', email: 'katherine.r@church.org',  departments: ['K-Dancers'],            status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Simone Acheampong',                            memberType: 'Serving', phone: '07700100100', email: 'simone.a@church.org',     departments: ['K-Dancers'],            status: 'Inactive', lastAttendance: weeksAgo(6), category: 'university' },
 
-    // ─────────────────────────────────────────────────────────────
     // K-DRAMA (6 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Joshua Martin',                                memberType: 'Serving', phone: '07700100101', email: 'joshua.m@church.org',     departments: ['K-Drama'],              status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Esther Howard',                                memberType: 'Serving', phone: '07700100102', email: 'esther.h@church.org',     departments: ['K-Drama'],              status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
     { name: 'Gabriel Young',                                memberType: 'Serving', phone: '07700100103', email: 'gabriel.y@church.org',    departments: ['K-Drama'],              status: 'Active',   lastAttendance: weeksAgo(0), category: 'university' },
@@ -178,9 +158,7 @@ const seedMembers = [
     { name: 'Lucas Campbell',                               memberType: 'Serving', phone: '07700100105', email: 'lucas.c@church.org',      departments: ['K-Drama'],              status: 'Inactive', lastAttendance: weeksAgo(5), category: 'normal' },
     { name: 'Rejoice Boadu',                                memberType: 'Serving', phone: '07700100106', email: 'rejoice.b@church.org',    departments: ['K-Drama'],              status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
 
-    // ─────────────────────────────────────────────────────────────
     // LIGHTS (6 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Richard Cole',                                 memberType: 'Serving', phone: '07700100107', email: 'richard.c@church.org',    departments: ['Lights'],               status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
     { name: 'Hannah Warren',                                memberType: 'Serving', phone: '07700100108', email: 'hannah.w@church.org',     departments: ['Lights'],               status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Edward Perry',                                 memberType: 'Serving', phone: '07700100109', email: 'edward.pe@church.org',    departments: ['Lights'],               status: 'Active',   lastAttendance: weeksAgo(0), category: 'university' },
@@ -188,9 +166,7 @@ const seedMembers = [
     { name: 'Brandon Shaw',                                 memberType: 'Serving', phone: '07700100111', email: 'brandon.s@church.org',    departments: ['Lights'],               status: 'Inactive', lastAttendance: weeksAgo(5), category: 'normal' },
     { name: 'Judith Ntiamoah',                              memberType: 'Serving', phone: '07700100112', email: 'judith.n@church.org',     departments: ['Lights'],               status: 'Active',   lastAttendance: weeksAgo(1), category: 'university' },
 
-    // ─────────────────────────────────────────────────────────────
     // USHERS (8 members)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Ronald Richards',                              memberType: 'Serving', phone: '07634567890', email: 'ronald.r@church.org',     departments: ['Ushers'],               status: 'Active',   lastAttendance: weeksAgo(0), category: 'coreTeam' },
     { name: 'Michael Turner',                               memberType: 'Serving', phone: '07700100113', email: 'michael.t@church.org',    departments: ['Ushers'],               status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Sarah Henderson',                              memberType: 'Serving', phone: '07700100114', email: 'sarah.h@church.org',      departments: ['Ushers'],               status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
@@ -200,9 +176,7 @@ const seedMembers = [
     { name: 'Eleanor Shaw',                                 memberType: 'Serving', phone: '07700100118', email: 'eleanor.s@church.org',    departments: ['Ushers'],               status: 'Inactive', lastAttendance: weeksAgo(5), category: 'normal' },
     { name: 'Prince Amoah',                                 memberType: 'Serving', phone: '07700100119', email: 'prince.a@church.org',     departments: ['Ushers'],               status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
 
-    // ─────────────────────────────────────────────────────────────
-    // NEW BELIEVERS — Serving (nb_leader: Sarah Thompson, nb_member: Samuel Adams + 4 more)
-    // ─────────────────────────────────────────────────────────────
+    // NEW BELIEVERS (6 members + 8 souls)
     { name: 'Sarah Thompson',   platformRole: 'nb_leader',  memberType: 'Serving', phone: '07700100009', email: 'sarah.t@church.org',     departments: ['New Believers'],         status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Samuel Adams',     platformRole: 'nb_member',  memberType: 'Serving', phone: '07700100010', email: 'samuel.a@church.org',    departments: ['New Believers'],         status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
     { name: 'Jennifer Morris',  platformRole: 'nb_member',  memberType: 'Serving', phone: '07700100120', email: 'jennifer.m@church.org',  departments: ['New Believers'],         status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
@@ -224,7 +198,7 @@ const seedMembers = [
     { name: 'Priscilla Darko',   memberType: 'Congregation', phone: '07700100140', email: 'priscilla.d@church.org',  departments: ['New Believers'], status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal',     assignedMentor: 'Anthony Walker',  soulStatus: 'established', journeyStep: 'third_class',       journeyStepStatus: 'in_progress' },
 
     // ─────────────────────────────────────────────────────────────
-    // FOLLOW UP — Serving (followup_leader: Rebecca Phillips, followup_member: Emmanuel Grant + 4 more)
+    // FOLLOW UP (7 members + 12 souls)
     // ─────────────────────────────────────────────────────────────
     { name: 'Rebecca Phillips',  platformRole: 'followup_leader', memberType: 'Serving', phone: '07700100011', email: 'rebecca.p@church.org',  departments: ['Follow Up'], status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Emmanuel Grant',    platformRole: 'followup_member', memberType: 'Serving', phone: '07700100085', email: 'emmanuel.g@church.org', departments: ['Follow Up'], status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
@@ -246,9 +220,8 @@ const seedMembers = [
     { name: 'Akua Boateng',      memberType: 'Congregation', phone: '07700100159', email: 'akua.b@church.org',       departments: ['Follow Up'], status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal',     assignedMentor: 'Victor Adu',       soulStatus: 'receptive',   journeyStep: 'second_class',     journeyStepStatus: 'pending' },
     { name: 'Samuel Ofori',      memberType: 'Congregation', phone: '07700100160', email: 'samuel.of@church.org',    departments: ['Follow Up'], status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal',     assignedMentor: 'Victor Adu',       soulStatus: 'established', journeyStep: 'completed',         journeyStepStatus: 'completed' },
 
-    // ─────────────────────────────────────────────────────────────
+    
     // GENERAL CONGREGATION — Normal adults (no department)
-    // ─────────────────────────────────────────────────────────────
     { name: 'Albert Spencer',     memberType: 'Congregation', phone: '07700200001', email: 'albert.s@church.org',     departments: [], status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
     { name: 'Marie Douglas',      memberType: 'Congregation', phone: '07700200002', email: 'marie.d@church.org',      departments: [], status: 'Active',   lastAttendance: weeksAgo(0), category: 'normal' },
     { name: 'Frank Patterson',    memberType: 'Congregation', phone: '07700200003', email: 'frank.p@church.org',      departments: [], status: 'Active',   lastAttendance: weeksAgo(1), category: 'normal' },
@@ -432,7 +405,7 @@ async function seed() {
 
     // ── Seed attendance records (8 weeks × 2 days × 248 members) ──
     // weekDates uses the same logic as the frontend's getRecentWeeks() + fmt()
-    // so every weekOf string is byte-identical to what the UI looks up.
+
     const SERVICE_DAYS = ['Wednesday', 'Sunday']
     const weekDates = getRecentWeekDates(8) // most recent first
 

@@ -7,7 +7,7 @@
 const Member = require('../models/Member')
 const SoulUpdate = require('../models/SoulUpdate')
 const Message = require('../models/Message')
-const { sendNotification } = require('../services/notifications')
+const { sendNotification } = require('../Notifications/notifications')
 
 const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000
 

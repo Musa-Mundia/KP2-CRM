@@ -1,13 +1,12 @@
 /**
- * Notification service — server-side AWS SNS (SMS) and SES (email).
+ * Notification service — Twilio SMS 
  * All calls are fire-and-forget: errors are logged but never thrown to callers.
  *
  * Core exports (used by existing jobs):
  *   sendSMS(phone, message)
- *   sendEmail(to, subject, bodyText, bodyHtml?)
  *   sendNotification(recipient, subject, message)
  *
- * Domain helpers (used by routes and new jobs):
+ * Domain helpers (used by routes and jobs):
  *   sendAttendanceAlert(member, messageText)
  *   sendManualMessageNotification(member, messageText)
  *   sendConcernNotification({ email, recipientName, message, memberName })
@@ -18,54 +17,100 @@
  *   sendSoulPriorityAlert(mentor, soul, reason)
  */
 
-// ── Transport disabled — no outbound SMS or email ────────────────────────────
-// AWS SNS/SES calls are intentionally suppressed until production credentials
-// are configured and sending is explicitly re-enabled here.
-
 const ADMIN_EMAIL = process.env.ADMIN_NOTIFY_EMAIL || null
 
-// ── Phone number normalisation ───────────────────────────────────────────────
+//  Twilio client (only initialised when credentials are present) 
+
+const TWILIO_ACCOUNT_SID  = process.env.TWILIO_ACCOUNT_SID
+const TWILIO_AUTH_TOKEN   = process.env.TWILIO_AUTH_TOKEN
+const TWILIO_FROM_NUMBER  = process.env.TWILIO_FROM_NUMBER
+
+function getTwilioClient() {
+    if (
+        !TWILIO_ACCOUNT_SID || TWILIO_ACCOUNT_SID === 'ACCOUNT_SID' ||
+        !TWILIO_AUTH_TOKEN  || TWILIO_AUTH_TOKEN  === 'AUTH_TOKEN'  ||
+        !TWILIO_FROM_NUMBER
+    ) {
+        return null
+    }
+    return require('twilio')(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
+}
+
+// Phone number normalisation 
 
 function normalisePhone(raw) {
     if (!raw || typeof raw !== 'string') return null
     const stripped = raw.replace(/[\s\-().]/g, '')
 
-    // Already E.164
     if (/^\+[1-9]\d{6,14}$/.test(stripped)) return stripped
 
-    // UK local: 07xxx / 01xxx / 02xxx → +44
+    // UK local (i.e. 07xxx → +44)
     if (/^0[1-9]\d{8,9}$/.test(stripped)) return '+44' + stripped.slice(1)
 
     console.warn(`[Notifications] Cannot normalise phone to E.164: "${raw}"`)
     return null
 }
 
-// ── Core transport (stubbed — no real sends) ─────────────────────────────────
+// Core transport functions 
 
 async function sendSMS(phone, message) {
     const e164 = normalisePhone(phone)
-    console.log(`[SNS stub] SMS suppressed → ${e164 || phone}: "${message}"`)
-    return { success: false, suppressed: true }
+    if (!e164) {
+        console.warn(`[Twilio] Cannot send SMS — invalid phone: "${phone}"`)
+        return { success: false, error: 'invalid_phone' }
+    }
+
+    const client = getTwilioClient()
+    if (!client) {
+        console.log(`[Twilio] SMS suppressed (credentials not configured) → ${e164}: "${message}"`)
+        return { success: false, suppressed: true }
+    }
+
+    try {
+        const result = await client.messages.create({
+            body: message,
+            from: TWILIO_FROM_NUMBER,
+            to: e164,
+        })
+        console.log(`[Twilio] SMS sent → ${e164} (SID: ${result.sid})`)
+        return { success: true, sid: result.sid }
+    } catch (err) {
+        console.error(`[Twilio] SMS failed → ${e164}: ${err.message}`)
+        return { success: false, error: err.message }
+    }
 }
 
-async function sendEmail(to, subject, bodyText) {
-    console.log(`[SES stub] Email suppressed → ${to}: "${subject}"`)
-    return { success: false, suppressed: true }
+// Site notification (in-app bell) 
+
+async function createSiteNotification({ recipientName, recipientRole, subject, message, type = 'general' }) {
+    try {
+        const SiteNotification = require('../models/SiteNotification')
+        return await SiteNotification.create({ recipientName, recipientRole, subject, message, type })
+    } catch (err) {
+        console.error('[Notifications] createSiteNotification error:', err.message)
+        return null
+    }
 }
 
-// Respects notificationPrefs — default (no prefs) sends both channels
-async function sendNotification(recipient, subject, message) {
-    const results = { sms: null, email: null }
-    const smsEnabled  = recipient.notificationPrefs?.sms  !== false
-    const emailEnabled = recipient.notificationPrefs?.email !== false
-    if (smsEnabled  && recipient.phone) results.sms   = await sendSMS(recipient.phone, message)
-    if (emailEnabled && recipient.email) results.email = await sendEmail(recipient.email, subject, message)
-    return results
+// SMS-only transport (email removed — text notifications only)
+async function sendNotification(recipient, subject, message, type = 'general') {
+    const smsEnabled = recipient.notificationPrefs?.sms !== false
+    const sms = smsEnabled && recipient.phone
+        ? await sendSMS(recipient.phone, message)
+        : { success: false, suppressed: true }
+
+    const site = await createSiteNotification({
+        recipientName: recipient.name,
+        subject,
+        message,
+        type,
+    })
+
+    return { sms, site }
 }
 
-// ── Role-based broadcast ─────────────────────────────────────────────────────
+//  Role-based broadcast 
 
-// Lazy-loaded to avoid circular require at module load time
 function getMember() { return require('../models/Member') }
 
 async function sendRoleNotification(roles, subject, message) {
@@ -81,7 +126,7 @@ async function sendRoleNotification(roles, subject, message) {
     }
 }
 
-// ── Soul update alert (mentor + dept leader) ─────────────────────────────────
+//  Soul update alert (mentor + dept leader) 
 
 async function sendSoulUpdateAlert({ soul, updateType, changedBy, newValue, oldValue }) {
     try {
@@ -90,7 +135,6 @@ async function sendSoulUpdateAlert({ soul, updateType, changedBy, newValue, oldV
 
         const promises = []
 
-        // Notify assigned mentor
         if (soul.mentorId) {
             const mentor = await Member.findById(soul.mentorId)
                 .select('name email phone notificationPrefs')
@@ -101,7 +145,6 @@ async function sendSoulUpdateAlert({ soul, updateType, changedBy, newValue, oldV
             }
         }
 
-        // Notify NB/FU leader for each relevant department
         const soulDepts = (soul.departments || []).filter(d =>
             d === 'New Believers' || d === 'Follow Up'
         )
@@ -139,7 +182,7 @@ function buildSoulUpdateMessage(soulName, updateType, oldValue, newValue, change
     }
 }
 
-// ── Inactivity alert (dept leader) ───────────────────────────────────────────
+// Inactivity alert 
 
 async function sendInactivityAlert(leader, souls) {
     if (!leader) return
@@ -151,7 +194,7 @@ async function sendInactivityAlert(leader, souls) {
     await sendNotification(leader, subject, msg)
 }
 
-// ── Soul priority alert (mentor) ──────────────────────────────────────────────
+// Soul priority alert 
 
 async function sendSoulPriorityAlert(mentor, soul, reason) {
     if (!mentor) return
@@ -165,7 +208,7 @@ async function sendSoulPriorityAlert(mentor, soul, reason) {
     await sendNotification(mentor, subject, msg)
 }
 
-// ── Platform alert helpers (notify platform users, never members) ─────────────
+// Platform alert helpers 
 
 async function _alertRecipients(prefs_key, department) {
     const Member = getMember()
@@ -218,7 +261,7 @@ async function sendAlertResolutionNotification(alert, resolvedBy) {
     }
 }
 
-// ── Domain convenience helpers ────────────────────────────────────────────────
+//  Domain convenience helpers 
 
 async function sendAttendanceAlert(member, messageText) {
     const subject = 'KP2 Church: Attendance Notice'
@@ -247,14 +290,11 @@ async function sendWelcomeSMS(member) {
     await sendSMS(member.phone, msg)
 }
 
-// ── Exports ───────────────────────────────────────────────────────────────────
 
 module.exports = {
-    // Core (used by existing jobs)
     sendSMS,
-    sendEmail,
     sendNotification,
-    // Domain helpers
+    createSiteNotification,
     sendAttendanceAlert,
     sendManualMessageNotification,
     sendConcernNotification,
@@ -263,7 +303,6 @@ module.exports = {
     sendSoulUpdateAlert,
     sendInactivityAlert,
     sendSoulPriorityAlert,
-    // Platform-only alert notifications
     sendNewAlertNotification,
     sendAlertResolutionNotification,
 }

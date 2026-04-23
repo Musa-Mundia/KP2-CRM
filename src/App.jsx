@@ -11,6 +11,8 @@ import { routes, publicRoutes } from './routes'
 import { useUser } from './data/useUser'
 import { authMe, authLogout, getLoginUrl } from './data/api'
 import LandingPage from './LandingPage'
+import DoveLogo from './assets/DoveLogo'
+import { NotificationProvider } from './data/NotificationContext'
 
 // ── AWS Amplify (uncomment when ready) ──────────────────────────
 // import { Amplify } from 'aws-amplify'
@@ -89,8 +91,9 @@ function App() {
 
     if (authLoading) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-blue-600">
-                <div className="text-white text-lg">Loading...</div>
+            <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-blue-950 via-blue-900 to-blue-800">
+                <DoveLogo className="w-12 h-12 text-white/80 mb-4" />
+                <div className="text-white/70 text-sm tracking-widest uppercase">Loading…</div>
             </div>
         )
     }
@@ -116,11 +119,13 @@ function App() {
         <BrowserRouter>
             <MembersProvider>
                 <UserProvider user={user}>
-                    <MessageProvider>
-                        <ConcernProvider>
-                            <ProtectedRoutes onLogout={handleLogout} />
-                        </ConcernProvider>
-                    </MessageProvider>
+                    <NotificationProvider user={user}>
+                        <MessageProvider>
+                            <ConcernProvider>
+                                <ProtectedRoutes onLogout={handleLogout} />
+                            </ConcernProvider>
+                        </MessageProvider>
+                    </NotificationProvider>
                 </UserProvider>
             </MembersProvider>
         </BrowserRouter>

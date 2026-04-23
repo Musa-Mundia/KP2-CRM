@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import DoveLogo from '../../assets/DoveLogo'
 
 function Sidebar({ activePage, onLogout, navItems = [], badgeCounts = {}, isOpen, onClose }) {
     return (
@@ -21,9 +22,12 @@ function Sidebar({ activePage, onLogout, navItems = [], badgeCounts = {}, isOpen
                 <div className="flex flex-col justify-between h-full overflow-y-auto">
                     <div>
                         <div className="flex items-center justify-between px-6 py-5 border-b border-blue-800">
-                            <h1 className="text-2xl font-bold text-white">
-                                KP2CRM <span className="text-xs text-blue-300">v0.9</span>
-                            </h1>
+                            <div className="flex items-center gap-2.5">
+                                <DoveLogo className="w-7 h-7 text-white" />
+                                <h1 className="text-xl font-bold text-white leading-tight">
+                                    KP2 CRM <span className="text-xs font-normal text-blue-300">v0.9</span>
+                                </h1>
+                            </div>
                             {/* Mobile close button */}
                             <button
                                 onClick={onClose}
@@ -64,8 +68,7 @@ function Sidebar({ activePage, onLogout, navItems = [], badgeCounts = {}, isOpen
                     <div className="px-3 pb-5">
                         <button
                             onClick={onLogout}
-                            className="w-full text-left px-4 py-2 rounded-md text-blue-200 hover:bg-blue-800 transition-colors"
-                        >
+                            className="w-full text-left px-4 py-2 rounded-md text-red-400 hover:bg-red-800 transition-colors">
                             Log Out
                         </button>
                     </div>

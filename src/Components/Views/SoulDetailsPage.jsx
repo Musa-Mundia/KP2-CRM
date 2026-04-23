@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { fetchSoulDetails, updateSoulStatus, updateSoulJourney, transferSoul, toggleTransferHalt, fetchMembers, updateMember } from '../../data/api'
 import { SOUL_STATUSES, SOUL_STATUS_STYLES, JOURNEY_STEPS, STEP_STATUS_STYLES, CONTACT_TYPES } from '../../data/constants'
 import { useUser } from '../../data/useUser'
@@ -6,7 +7,11 @@ import { getRecentWeeks, fmt } from '../../data/attendanceHelpers'
 import AddNoteModal from './AddNoteModal'
 import AttendanceChart from '../Attendance/AttendanceChart'
 
-function SoulDetailsPage({ soulId, onClose, onSoulUpdated }) {
+function SoulDetailsPage() {
+    const { id: soulId } = useParams()
+    const navigate = useNavigate()
+    function onClose() { navigate(-1) }
+    function onSoulUpdated() {}
     const { user, permissions } = useUser()
     const [details, setDetails] = useState(null)
     const [loading, setLoading] = useState(true)
@@ -179,8 +184,8 @@ function SoulDetailsPage({ soulId, onClose, onSoulUpdated }) {
 
     if (loading) {
         return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-                <div className="bg-white rounded-2xl p-8">
+            <div className="flex items-center justify-center py-24">
+                <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-200">
                     <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600" />
                 </div>
             </div>
@@ -189,10 +194,10 @@ function SoulDetailsPage({ soulId, onClose, onSoulUpdated }) {
 
     if (error || !details) {
         return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-                <div className="bg-white rounded-2xl p-8 text-center" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-center py-24">
+                <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-200 text-center">
                     <p className="text-red-500 mb-4">{error || 'Failed to load soul details'}</p>
-                    <button onClick={onClose} className="text-blue-600 hover:underline">Close</button>
+                    <button onClick={onClose} className="text-blue-600 hover:underline">Go back</button>
                 </div>
             </div>
         )
@@ -205,16 +210,21 @@ function SoulDetailsPage({ soulId, onClose, onSoulUpdated }) {
     const dept = soul.departments?.includes('New Believers') ? 'New Believers' : 'Follow Up'
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-            <div
-                className="w-full max-w-4xl max-h-[90vh] overflow-hidden bg-white rounded-2xl shadow-xl flex flex-col"
-                onClick={e => e.stopPropagation()}
-            >
-                {/* Header */}
-                <div className="flex-shrink-0 border-b border-gray-200 px-6 py-4">
-                    <div className="flex items-start justify-between">
-                        <div>
-                            <h2 className="text-xl font-semibold text-blue-900">{soul.name}</h2>
+        <div className="space-y-6">
+            {/* Header */}
+            <div className="rounded-xl bg-white shadow-sm border border-gray-200 px-6 py-4">
+                <div className="flex items-start justify-between">
+                    <div>
+                        <button
+                            onClick={onClose}
+                            className="mb-2 flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 font-medium"
+                        >
+                            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                            </svg>
+                            Back
+                        </button>
+                        <h2 className="text-xl font-semibold text-blue-900">{soul.name}</h2>
                             <div className="flex flex-wrap items-center gap-2 mt-1">
                                 <span className="text-sm text-gray-500">{soul.phone}</span>
                                 {(soul.contactInfo || []).filter(c => c.type !== 'phone').map((c, i) => {
@@ -244,16 +254,11 @@ function SoulDetailsPage({ soulId, onClose, onSoulUpdated }) {
                                 )}
                             </div>
                         </div>
-                        <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1">
-                            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
                     </div>
                 </div>
 
-                {/* Scrollable body */}
-                <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            {/* Page body */}
+            <div className="space-y-6">
                     {/* Journey Progress */}
                     <div className="rounded-xl border border-gray-200 p-4">
                         <h3 className="text-sm font-semibold text-gray-700 mb-3">Journey Progress</h3>
@@ -540,7 +545,6 @@ function SoulDetailsPage({ soulId, onClose, onSoulUpdated }) {
                         )}
                     </div>
                 </div>
-            </div>
 
             {showNoteModal && (
                 <AddNoteModal

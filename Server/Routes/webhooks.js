@@ -2,7 +2,7 @@ const express = require('express')
 const router = express.Router()
 const FormIntegration = require('../models/FormIntegration')
 const Member = require('../models/Member')
-const { sendWelcomeSMS } = require('../services/notifications')
+const { sendWelcomeSMS } = require('../Notifications/notifications')
 
 const TARGET_TO_DEPARTMENT = {
     new_believers: 'New Believers',

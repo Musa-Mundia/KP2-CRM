@@ -6,10 +6,7 @@ import { useUser } from '../../data/useUser'
 import { useMessages } from '../../data/useMessages'
 import { useMembers } from '../../data/useMembers'
 import { useConcerns } from '../../data/useConcerns'
-import ConcernFab from '../Views/ConcernFab'
-import { ROLES_THAT_CANNOT_RAISE } from '../../data/concernHelpers'
 
-// add a loader function for the session
 
 function Dashboard({ onLogout }) {
     const { user, navItems, roleLabel, role } = useUser()
@@ -75,7 +72,6 @@ function Dashboard({ onLogout }) {
                 )}
 
                 {!loading && <Outlet />}
-                {!ROLES_THAT_CANNOT_RAISE.includes(role) && <ConcernFab />}
             </div>
         </div>
     )

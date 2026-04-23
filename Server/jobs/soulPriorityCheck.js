@@ -13,7 +13,7 @@ const Member = require('../models/Member')
 const SoulUpdate = require('../models/SoulUpdate')
 const Attendance = require('../models/Attendance')
 const Message = require('../models/Message')
-const { sendSoulPriorityAlert, sendSoulUpdateAlert } = require('../services/notifications')
+const { sendSoulPriorityAlert, sendSoulUpdateAlert } = require('../Notifications/notifications')
 
 const THREE_WEEKS_MS = 21 * 24 * 60 * 60 * 1000
 const TWO_WEEKS_MS   = 14 * 24 * 60 * 60 * 1000
