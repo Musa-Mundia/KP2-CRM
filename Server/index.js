@@ -30,7 +30,7 @@ const allowedOrigins = process.env.FRONTEND_URL
     : ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175']
 
 app.use(cors({
- origin: ['https://your-amplify-app.amplifyapp.com'],
+ origin: ['https://main.d30xw13ve8j5fn.amplifyapp.com/'],
   credentials: true
 }))
 app.use(express.json())
