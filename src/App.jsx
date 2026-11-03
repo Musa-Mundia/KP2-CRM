@@ -49,6 +49,8 @@ function App() {
         SKIP_AUTH ? { name: 'Admin', role: 'system_admin', department: null } : null
     )
     const [authLoading, setAuthLoading] = useState(!SKIP_AUTH)
+    // Tracks whether the user explicitly signed out so we land on /login, not /
+    const [loggedOut, setLoggedOut] = useState(false)
 
     // On mount, check for an existing session cookie via /api/auth/me
     useEffect(() => {
@@ -56,11 +58,10 @@ function App() {
         authMe()
             .then(sessionUser => {
                 if (sessionUser) {
-                    // Map Cognito user to app user shape
-                    // TODO: Map cognitoGroups to role/department once Cognito groups are configured
+                    // role + department are now set server-side from Cognito groups
                     setUser({
                         name: sessionUser.name || sessionUser.email,
-                        role: sessionUser.role || 'system_admin',
+                        role: sessionUser.role || 'nb_member',
                         department: sessionUser.department || null,
                     })
                 }
@@ -70,6 +71,7 @@ function App() {
     }, [])
 
     function handleLogin(name, role, department) {
+        setLoggedOut(false)
         setUser({ name, role, department: department || null })
     }
 
@@ -77,11 +79,14 @@ function App() {
         try {
             const { logoutUrl } = await authLogout()
             setUser(null)
-            // Redirect to Cognito logout to clear Cognito session too
+            setLoggedOut(true)
+            // Redirect to Cognito to also clear the Cognito SSO session.
+            // The logout_uri (FRONTEND_URL/login) must be registered in the
+            // Cognito app client's allowed sign-out URLs.
             if (logoutUrl) window.location.href = logoutUrl
         } catch {
-            // If API logout fails, still clear local state
             setUser(null)
+            setLoggedOut(true)
         }
     }
 
@@ -109,7 +114,8 @@ function App() {
                                 : r.element
                         } />
                     ))}
-                    <Route path="*" element={<LandingPage />} />
+                    {/* After logout send to login; unknown paths show landing */}
+                    <Route path="*" element={loggedOut ? <LoginPage onLogin={handleLogin} onCognitoLogin={handleCognitoLogin} /> : <LandingPage />} />
                 </Routes>
             </BrowserRouter>
         )

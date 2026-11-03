@@ -14,6 +14,34 @@ const SESSION_SECRET = process.env.SESSION_SECRET || 'default-secret'
 const IS_PRODUCTION = process.env.NODE_ENV === 'production'
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7 // 7 days in seconds
 
+// ── Cognito Groups → App Role mapping ─────────────────────────
+// Cognito group names must match these keys exactly.
+// Roles are evaluated in priority order — first match wins.
+const ROLE_PRIORITY = [
+    'system_admin',
+    'org_head',
+    'admin_dept',
+    'leader',
+    'nb_leader',
+    'followup_leader',
+    'nb_member',
+    'followup_member',
+]
+
+// Fixed departments for soul-tracking roles
+const DEPT_BY_ROLE = {
+    nb_leader:       'New Believers',
+    nb_member:       'New Believers',
+    followup_leader: 'Follow Up',
+    followup_member: 'Follow Up',
+}
+
+function mapCognitoGroupsToRole(groups = [], customDepartment = null) {
+    const role = ROLE_PRIORITY.find(r => groups.includes(r)) || 'nb_member'
+    const department = DEPT_BY_ROLE[role] ?? customDepartment ?? null
+    return { role, department }
+}
+
 // ── Helpers ────────────────────────────────────────────────────
 
 function parseCookies(req) {
@@ -140,12 +168,19 @@ router.get('/callback', async (req, res) => {
             return res.redirect(`${FRONTEND_URL}/?error=invalid_token`)
         }
 
+        // Map Cognito groups → app role + department
+        const cognitoGroups = decoded['cognito:groups'] || []
+        const customDepartment = decoded['custom:department'] || null
+        const { role, department } = mapCognitoGroupsToRole(cognitoGroups, customDepartment)
+
         // Build user object from Cognito claims
         const user = {
             id: decoded.sub,
             email: decoded.email,
-            name: decoded.name || decoded.email,
-            cognitoGroups: decoded['cognito:groups'] || [],
+            name: decoded.name || decoded['cognito:username'] || decoded.email,
+            role,
+            department,
+            cognitoGroups,
         }
 
         // Create session in MongoDB (reuses existing Session model)
@@ -159,12 +194,14 @@ router.get('/callback', async (req, res) => {
         })
 
         // Clear PKCE cookies, set session cookie
+        // In production the frontend and API are on different domains so the
+        // cookie must be SameSite=None; Secure to survive cross-site fetches.
         clearCookie(res, 'oauth2_verifier')
         clearCookie(res, 'oauth2_state')
         setCookie(res, '__session', sessionId, {
             httpOnly: true,
             secure: IS_PRODUCTION,
-            sameSite: 'Lax',
+            sameSite: IS_PRODUCTION ? 'None' : 'Lax',
             maxAge: SESSION_MAX_AGE,
             path: '/',
         })
@@ -188,10 +225,11 @@ router.post('/logout', async (req, res) => {
 
         clearCookie(res, '__session')
 
-        // Build Cognito logout URL so frontend can redirect to it
+        // Build Cognito logout URL so frontend can redirect to it.
+        // logout_uri must be registered in the Cognito app client's allowed sign-out URLs.
         const logoutParams = new URLSearchParams({
             client_id: CLIENT_ID,
-            logout_uri: FRONTEND_URL,
+            logout_uri: `${FRONTEND_URL}/login`,
         })
         const logoutUrl = `${COGNITO_DOMAIN}/logout?${logoutParams}`
 
@@ -224,7 +262,7 @@ router.post('/dev-login', async (req, res) => {
         setCookie(res, '__session', sessionId, {
             httpOnly: true,
             secure: IS_PRODUCTION,
-            sameSite: 'Lax',
+            sameSite: IS_PRODUCTION ? 'None' : 'Lax',
             maxAge: SESSION_MAX_AGE,
             path: '/',
         })

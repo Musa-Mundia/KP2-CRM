@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, Link } from 'react-router-dom'
 import DoveLogo from '../../assets/DoveLogo'
 
 function Sidebar({ activePage, onLogout, navItems = [], badgeCounts = {}, isOpen, onClose }) {
@@ -65,7 +65,14 @@ function Sidebar({ activePage, onLogout, navItems = [], badgeCounts = {}, isOpen
                         </nav>
                     </div>
 
-                    <div className="px-3 pb-5">
+                    <div className="px-3 pb-5 space-y-1">
+                        <Link
+                            to="/"
+                            onClick={onClose}
+                            className="w-full flex items-center text-left px-4 py-2 rounded-md text-blue-200 hover:bg-blue-800 transition-colors text-sm"
+                        >
+                            Landing Page
+                        </Link>
                         <button
                             onClick={onLogout}
                             className="w-full text-left px-4 py-2 rounded-md text-red-400 hover:bg-red-800 transition-colors">

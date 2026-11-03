@@ -15,10 +15,14 @@ const NOTE_TYPE_STYLES = {
 }
 
 function MemberDetailPage({ member, onBack, onMemberUpdated, readOnly = false }) {
-    const { updateMember } = useMembers()
+    const { updateMember, deleteMember } = useMembers()
     const { user, permissions } = useUser()
 
+    const canDelete = permissions?.canManageMembers === true
+
     const [editMode, setEditMode] = useState(false)
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+    const [deleting, setDeleting] = useState(false)
     const [form, setForm] = useState({
         name: member.name,
         phone: member.phone,
@@ -90,6 +94,18 @@ function MemberDetailPage({ member, onBack, onMemberUpdated, readOnly = false })
             departments: [...(member.departments || [])],
         })
         setEditMode(false)
+    }
+
+    async function handleDelete() {
+        setDeleting(true)
+        try {
+            await deleteMember(member.id)
+            if (onBack) onBack()
+        } catch (err) {
+            console.error('Failed to delete member:', err)
+            setDeleting(false)
+            setShowDeleteConfirm(false)
+        }
     }
 
     function toggleDepartment(dept) {
@@ -220,7 +236,7 @@ function MemberDetailPage({ member, onBack, onMemberUpdated, readOnly = false })
                         </div>
                     </div>
 
-                    {/* Edit / Save buttons */}
+                    {/* Edit / Save / Delete buttons */}
                     {!readOnly && (
                         <div className="flex gap-2 shrink-0">
                             {editMode ? (
@@ -240,20 +256,56 @@ function MemberDetailPage({ member, onBack, onMemberUpdated, readOnly = false })
                                     </button>
                                 </>
                             ) : (
-                                <button
-                                    onClick={() => setEditMode(true)}
-                                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center gap-1.5"
-                                >
-                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                                    </svg>
-                                    Edit
-                                </button>
+                                <>
+                                    {canDelete && !showDeleteConfirm && (
+                                        <button
+                                            onClick={() => setShowDeleteConfirm(true)}
+                                            className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+                                        >
+                                            Delete
+                                        </button>
+                                    )}
+                                    <button
+                                        onClick={() => setEditMode(true)}
+                                        className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center gap-1.5"
+                                    >
+                                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                        </svg>
+                                        Edit
+                                    </button>
+                                </>
                             )}
                         </div>
                     )}
                 </div>
             </div>
+
+            {/* ── Delete confirmation ── */}
+            {showDeleteConfirm && (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <p className="text-sm font-semibold text-red-700">Delete {member.name}?</p>
+                        <p className="text-xs text-red-500 mt-0.5">This action cannot be undone. All associated notes will be removed.</p>
+                    </div>
+                    <div className="flex gap-2 shrink-0">
+                        <button
+                            onClick={() => setShowDeleteConfirm(false)}
+                            disabled={deleting}
+                            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-white transition-colors"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            onClick={handleDelete}
+                            disabled={deleting}
+                            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
+                        >
+                            {deleting ? 'Deleting...' : 'Yes, Delete'}
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* ── Actions Card (edit mode only) ── */}
             {editMode && !readOnly && (

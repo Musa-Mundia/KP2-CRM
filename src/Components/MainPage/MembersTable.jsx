@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useMembers } from '../../data/useMembers'
 import MemberForm from '../MemberForm/MemberForm'
 import searchIcon from '../../assets/search-loading-svgrepo-com.svg'
@@ -18,11 +18,11 @@ const PAGE_SIZE = 8
 function MembersTable() {
     const [searchParams] = useSearchParams()
     const { members } = useMembers()
+    const navigate = useNavigate()
     const [search, setSearch] = useState('')
     const [sortOrder, setSortOrder] = useState('Newest')
     const [page, setPage] = useState(1)
     const [showForm, setShowForm] = useState(false)
-    const [editingMember, setEditingMember] = useState(null)
     const [statusFilter, setStatusFilter] = useState(searchParams.get('statusFilter') ?? 'all')
 
     useEffect(() => {
@@ -63,14 +63,8 @@ function MembersTable() {
         setPage(1)
     }
 
-    function openEdit(member) {
-        setEditingMember(member)
-        setShowForm(true)
-    }
-
     function closeForm() {
         setShowForm(false)
-        setEditingMember(null)
     }
 
     function clearFilters() {
@@ -158,7 +152,7 @@ function MembersTable() {
                             paged.map((m, idx) => (
                                 <tr
                                     key={m.id}
-                                    onClick={() => openEdit(m)}
+                                    onClick={() => navigate(`/all-members/${m.id}`)}
                                     className={`border-b border-gray-200 cursor-pointer transition-colors hover:bg-blue-50
                                         ${idx % 2 === 1 ? 'bg-gray-50' : 'bg-white'}`}
                                 >
@@ -232,9 +226,9 @@ function MembersTable() {
                 </div>
             </div>
 
-            {/* Form modal */}
+            {/* Form modal — new member only; editing goes through detail page */}
             {showForm && (
-                <MemberForm onClose={closeForm} existingMember={editingMember} />
+                <MemberForm onClose={closeForm} />
             )}
         </div>
     )

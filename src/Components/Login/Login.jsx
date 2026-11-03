@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ROLES, ROLE_LABELS, ROLES_REQUIRING_DEPARTMENT } from '../../data/roles'
 import { DEPARTMENTS } from '../../data/constants'
 import { devLogin } from '../../data/api'
@@ -188,6 +189,15 @@ function LoginPage({ onLogin, onCognitoLogin }) {
                         </button>
                     )}
                 </form>
+
+                <div className="mt-4 text-center">
+                    <Link
+                        to="/"
+                        className="text-xs text-gray-400 hover:text-blue-600 transition-colors"
+                    >
+                        ← Back to Landing Page
+                    </Link>
+                </div>
 
                 {/* Quick-login test presets */}
                 <div className="mt-6 border-t border-gray-200 pt-4">
