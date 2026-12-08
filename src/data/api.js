@@ -45,8 +45,15 @@ export async function updateMember(id, updates) {
     return normalizeId(data)
 }
 
-export async function deleteMember(id) {
-    await request(`/members/${id}`, { method: 'DELETE' })
+export async function deleteMember(id, actor = {}) {
+    // Pass the acting user through to the server so the AuditLog records WHO
+    // performed the deletion (finding S4) instead of 'System'. The DELETE route
+    // reads these from the query string (Server/Routes/members.js).
+    const params = new URLSearchParams()
+    if (actor._performedBy) params.set('_performedBy', actor._performedBy)
+    if (actor._performedByRole) params.set('_performedByRole', actor._performedByRole)
+    const qs = params.toString()
+    await request(`/members/${id}${qs ? `?${qs}` : ''}`, { method: 'DELETE' })
 }
 
 // ── Member Notes ────────────────────────────────────────────────

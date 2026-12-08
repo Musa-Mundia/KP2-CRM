@@ -57,11 +57,13 @@ function App() {
         if (SKIP_AUTH) return
         authMe()
             .then(sessionUser => {
-                if (sessionUser) {
-                    // role + department are now set server-side from Cognito groups
+                // role + department are set server-side from Cognito groups. A
+                // session with no role means the server refused this user (S3),
+                // so do NOT grant a client-side default — leave them signed out.
+                if (sessionUser && sessionUser.role) {
                     setUser({
                         name: sessionUser.name || sessionUser.email,
-                        role: sessionUser.role || 'nb_member',
+                        role: sessionUser.role,
                         department: sessionUser.department || null,
                     })
                 }

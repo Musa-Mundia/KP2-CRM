@@ -86,12 +86,12 @@ export function MembersProvider({ children }) {
         }
     }
 
-    async function deleteMember(id) {
-        try {
-            await api.deleteMember(id)
-        } catch (err) {
-            console.error('Failed to delete member from API:', err)
-        }
+    async function deleteMember(id, actor = {}) {
+        // Only remove from local state AFTER the server confirms the delete, and
+        // rethrow on failure so the caller can surface an error (finding B1).
+        // Previously this swallowed API errors and removed the member anyway, so a
+        // failed delete looked successful and the member reappeared on reload.
+        await api.deleteMember(id, actor)
         setMembers(prev => prev.filter(m => m.id !== id))
     }
 

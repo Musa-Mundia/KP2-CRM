@@ -625,3 +625,96 @@ tighten the **⟳ pending** sections above:
 - Core Concepts · Member Lifecycle · Department Administration
 
 Drop them anywhere under the project (e.g. `CRM/docs/kairos/`) and I'll fold them in.
+
+---
+
+## 16. Change log & code review findings
+
+### 16.1 Most recent push — `be16385` "Kairos Migration plan" (2026-11-03, `origin/main`)
+
+12 files, +967 / −37. Code changes (8 files, +361 / −37), which is the scope of the
+ultrareview below:
+
+| Area | Change | Kairos relevance |
+|---|---|---|
+| `Server/Routes/auth.js` | Cognito groups → app role + department mapping (`ROLE_PRIORITY`, first match wins; NB/FU roles get a fixed department, others use `custom:department`). Unmatched users fall back to `nb_member`. Session cookie is `SameSite=None` in production (cross-domain Amplify ↔ API). Logout redirects to `FRONTEND_URL/login`. | Interim. §6 collapses the 8 roles to `admin`/`member` + grants, so this mapping is a bridge and will be replaced. |
+| `Server/config.env` | Trailing slash removed from `FRONTEND_URL`. | — |
+| `Server/services/notifications.ts` | New AWS SNS helpers (SMS, topic email, admin/leader/reminder notifications). Not wired in yet. | Feeds §11 "email notifications on" (Phase 3). |
+| `src/App.jsx` | Uses the server-side role (default `nb_member`, was `system_admin`). Explicit logout lands on `/login`. | — |
+| `src/Components/Login/Login.jsx`, `Sidebar.jsx` | "Back to Landing Page" links. | — |
+| `MembersTable.jsx`, `MemberDetailPage.jsx` | Row click opens the member detail page (no more edit modal). Delete with confirmation, gated on `canManageMembers`. | Matches the Kairos Members → Profile flow (§5.10). |
+
+Docs added in the same push: this plan, `docs/kairos/kairos-enums.md`, and the
+Production Approval Report (.docx/.pdf).
+
+> ⚠️ **Secrets in git.** `Server/config.env` is tracked and pushed with live values
+> (Cognito client secret, session secret, and likely Twilio/AWS keys). This predates
+> `be16385` but is still exposed on `origin/main`. Action: rotate those credentials,
+> `git rm --cached Server/config.env`, add it to `.gitignore`, and keep secrets in the
+> EC2 environment / a secrets store. This must be closed before the Phase 3
+> "production auth live" milestone.
+
+### 16.2 Ultrareview of `main` (2026-11-03) — 10 findings
+
+The cloud review covered the 8 code files in `be16385`. Findings are ranked by real-world
+risk, not by the review's labels: a finding marked *pre-existing* existed before this
+push, but several of those are the most dangerous items. "Phase" is where the fix
+lands in the §13 roadmap. **P0 = fix now, before anything else ships.**
+
+#### Security — fix before the next deploy
+
+| # | Finding | Where | What goes wrong | Fix | Phase |
+|---|---|---|---|---|---|
+| S1 | **`/api/auth/dev-login` is open in production** *(pre-existing, made worse by this push)* | `Server/Routes/auth.js:244-265` | No env/secret gate; role comes from the request body. Now that the production cookie is `SameSite=None`, a dev-login session survives the cross-site fetch. **Anyone can get a working `system_admin` session** via the Quick Login presets or one POST, bypassing Cognito. | Refuse dev-login when in production; hide the Quick Login presets in production builds. | **P0** |
+| S2 | **Live secrets committed** *(pre-existing)* | `Server/config.env:5-10` (+ Twilio below) | Anyone with repo access can read the Cognito client secret, `SESSION_SECRET` and Twilio creds, then impersonate the OAuth client, forge sessions or send SMS. | Rotate all of them; `git rm --cached`; `.gitignore`; commit a `config.env.example`; load from EC2 env. | **P0** |
+| S3 | **Unmatched Cognito users get `nb_member` access** *(pre-existing)* | `Server/Routes/auth.js:40`, `src/App.jsx` | No group, a not-yet-assigned invitee, or a case typo (`NB_Member`) → session with role `nb_member` and dept New Believers → sees My Souls / Messages / Concerns. | No matching group → redirect `?error=no_role` and no session. Remove the frontend `\|\| 'nb_member'` default. Superseded later by §6 grants. | **P0** |
+| S4 | **Member deletions logged as "System"** *(pre-existing, newly exposed)* | `MemberDetailPage.jsx:102` → `MembersContext` → `api.js:48-50` | The new Delete button is the first UI delete path, but no actor is sent, so `members.js:210-211` writes `performedBy: 'System'`. The most destructive action has no audit trail. | Pass `_performedBy` / `_performedByRole` from `useUser()` through `deleteMember` (and create/update). | 0 — Foundations |
+
+#### Bugs introduced by this push
+
+| # | Finding | Where | What goes wrong | Fix | Phase |
+|---|---|---|---|---|---|
+| B1 | **Failed delete looks like success** | `MemberDetailPage.jsx:99-110`, `MembersContext.jsx:89-95` | `deleteMember` swallows API errors and removes the member locally anyway. The user is navigated away with no error; the member reappears on reload. | Rethrow in `deleteMember`; update local state only after the API succeeds; show an error in the confirm dialog. | **P0** |
+| B2 | **Production logout may hit a Cognito error page** | `Server/Routes/auth.js:232` | `logout_uri` is now `FRONTEND_URL/login`. If that exact URL isn't in the app client's allowed sign-out URLs, every logout ends on `redirect_mismatch`. | Register `https://main.d30xw13ve8j5fn.amplifyapp.com/login` in Cognito **before** deploying (or revert to the registered origin). | **P0** (config) |
+| B3 | **Display name / identity becomes a UUID** | `Server/Routes/auth.js:180` | `cognito:username` is always present, so the email fallback is dead. With an email-username pool it's a UUID, and `user.name` is the identity key for mentor assignment, My Souls filtering, DM sender checks and notifications, so existing records stop matching. | Order: `name \|\| email \|\| cognito:username`; require/populate the `name` attribute. Long-term: key on user id (§6/UUIDs). | **P0**; proper fix in 0 — Foundations |
+| B4 | **`admin_dept` can't open members from the dashboard** | `MembersTable.jsx:155`, `src/routes.jsx:72`, `App.jsx:29-41` | Rows go to `/all-members/:id`, which only roles with an "All Members" nav item get. `admin_dept` is bounced back to `/dashboard` and can no longer view or edit anyone (previously the modal worked). | Navigate to a detail route the role can use, or keep the modal for roles without that route. Revisit when roles → grants (§6). | 0 — Foundations |
+| B5 | **Production cookie fix depends on `NODE_ENV`, which nothing sets** *(pre-existing)* | `Server/Routes/auth.js:14, 201-204` | `npm start` is plain `node index.js`, and `config.env` has no `NODE_ENV`. If EC2 doesn't inject it, the cookie stays `Lax`/non-Secure, `/auth/me` 401s, and every login bounces back to the landing page. | Explicit `COOKIE_CROSS_SITE=true` (or set `NODE_ENV=production` in the EC2 service). **Check this together with S1:** turning this on without fixing S1 opens the dev-login hole. | **P0** (with S1) |
+| B6 | **Sidebar "Landing Page" link does nothing** *(nit)* | `Sidebar.jsx:74` | `/` isn't mounted for logged-in users, so the catch-all redirects straight back to the default page. | Mount a `/` → `LandingPage` route in the authenticated router, or drop the link. | 0 — Foundations |
+
+#### Recommended order
+
+1. **S1 + B5 together:** gate dev-login and make the cookie mode explicit.
+2. **S2:** rotate secrets and untrack `config.env`.
+3. **S3, B2, B3:** auth correctness before more staff are invited (register the logout URL, fix the name fallback, refuse unmatched users).
+4. **B1, S4:** delete error handling and audit actor.
+5. **B4, B6:** routing fixes, folded into the Phase 0 roles → `admin`/`member` + grants rework, which replaces the label-based route filter that causes B4.
+
+---
+
+## 17. Phase 0 — implementation log
+
+Phase 0 has started with the auth fixes. Full change log, variables, the sections you
+can manipulate, the manual steps (rotate secrets, register logout URL, go-live switch)
+and the login test results live in a dedicated document:
+
+**→ [docs/kairos/PHASE_0_CHANGES.md](kairos/PHASE_0_CHANGES.md)**
+
+**Audit 2026-12-08 — Phase 0 is NOT complete.** Only the auth workstream ("real auth
+started") is done, out of six Phase 0 Build items. The enum/terminology sweep,
+roles → `admin`/`member` + grants, UUIDs, name split and feature flags are all still
+outstanding, as are the Style, Sheets-inventory and field-gap-register columns. Two items
+have been carried for a month: the **four exposed secrets are still not rotated**
+(verified by hash against `be16385`) and the auth work is **still uncommitted**.
+Phase 1 readiness and the full change outline: **[docs/kairos/PHASE_1_PLAN.md](kairos/PHASE_1_PLAN.md)**.
+
+Status at 2026-11-09 (auth workstream):
+
+- ✅ **Done in code, tested (5/5 login tests pass):** S1 (dev-login gated), S3 (unmatched
+  users refused), B1 (failed delete surfaces an error), B3 (identity name order),
+  B5 (explicit cross-site cookie flag), S4 (delete audit actor), plus `/me` session
+  expiry and structured auth logging. New pure-logic module `Server/auth/authLogic.js`
+  with `Server/tests/auth.test.js`.
+- ⚠️ **Needs a manual step by you:** S2 (secrets untracked + template added — **rotate the
+  keys**), B2 (**register `${FRONTEND_URL}/login`** in Cognito sign-out URLs).
+- ⏳ **Next in Phase 0:** session enforcement on data routes (`credentials: 'include'` +
+  `requireAuth`), roles → `admin`/`member` + grants (§6), B4/B6 routing, UUIDs/name split.

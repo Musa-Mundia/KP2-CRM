@@ -23,6 +23,7 @@ function MemberDetailPage({ member, onBack, onMemberUpdated, readOnly = false })
     const [editMode, setEditMode] = useState(false)
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
     const [deleting, setDeleting] = useState(false)
+    const [deleteError, setDeleteError] = useState('')
     const [form, setForm] = useState({
         name: member.name,
         phone: member.phone,
@@ -98,13 +99,20 @@ function MemberDetailPage({ member, onBack, onMemberUpdated, readOnly = false })
 
     async function handleDelete() {
         setDeleting(true)
+        setDeleteError('')
         try {
-            await deleteMember(member.id)
+            // Pass the acting user so the deletion is attributed in the audit log (S4).
+            await deleteMember(member.id, {
+                _performedBy: user?.name,
+                _performedByRole: user?.role,
+            })
             if (onBack) onBack()
         } catch (err) {
+            // deleteMember now rethrows on failure, so a failed delete shows an
+            // error and keeps the member on screen instead of silently "working" (B1).
             console.error('Failed to delete member:', err)
+            setDeleteError('Could not delete this member. Please try again.')
             setDeleting(false)
-            setShowDeleteConfirm(false)
         }
     }
 
@@ -287,6 +295,9 @@ function MemberDetailPage({ member, onBack, onMemberUpdated, readOnly = false })
                     <div>
                         <p className="text-sm font-semibold text-red-700">Delete {member.name}?</p>
                         <p className="text-xs text-red-500 mt-0.5">This action cannot be undone. All associated notes will be removed.</p>
+                        {deleteError && (
+                            <p className="text-xs font-semibold text-red-700 mt-2">{deleteError}</p>
+                        )}
                     </div>
                     <div className="flex gap-2 shrink-0">
                         <button
